@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import * as team from '../controllers/team.controller.js';
+import { requireAuth, requireSuperAdmin, requireNotCashier } from '../middleware/auth.js';
+import * as settings from '../controllers/workspace-settings.controller.js';
+import { requireCsrf } from '../middleware/security.js';
+import { limit } from '../middleware/rate-limit.js';
+const router = Router();
+router.use(requireAuth);
+router.get('/members', team.members);
+router.post('/members', requireCsrf, requireNotCashier, limit('brother-create', 30, 60000, (req) => String(req.user._id)), team.createBrother);
+router.get('/accounts', requireSuperAdmin, team.accounts);
+router.post('/accounts', requireCsrf, requireSuperAdmin, limit('team-create', 10, 60000), team.createAccount);
+router.get('/activity', team.logs);
+router.get('/settings', requireNotCashier, settings.get);
+router.patch('/settings', requireCsrf, requireNotCashier, settings.update);
+export default router;

@@ -1,0 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../context/AuthContext.jsx';
+import { api } from '../services/api.js';
+export function useMembers() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['team-members', user.id],
+    queryFn: ({ signal }) => api('/team/members', { signal }),
+    staleTime: 60000,
+  });
+}
+export function MemberSelect({ value = '', onChange, label = 'Brother', className = '', allowAll = true, required = false, stacked = false }) {
+  const query = useMembers();
+  const members = query.data?.members || [];
+  return (
+    <label className={`member-select ${stacked ? 'stacked-member-select' : ''} ${className}`}>
+      {label && <span>{label}</span>}
+      <select value={value} onChange={(event) => onChange(event.target.value)} disabled={query.isPending} required={required}>
+        {allowAll && <option value="">All brothers</option>}
+        {!allowAll && <option value="">Select a brother</option>}
+        {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+      </select>
+    </label>
+  );
+}
