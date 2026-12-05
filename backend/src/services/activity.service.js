@@ -6,7 +6,7 @@ export async function listActivity(actor, query) {
     filter.actorId = actor._id;
   } else if (query.memberId) {
     const brother = await Brother.findOne({ _id: query.memberId, workspaceId: actor.workspaceId }).select('_id legacyUserId').lean();
-    if (!brother) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This brother is not in your family ledger.');
+    if (!brother) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
     const ids = [String(brother._id)];
     if (brother.legacyUserId) ids.push(String(brother.legacyUserId));
     filter['details.memberId'] = { $in: ids };

@@ -28,9 +28,10 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
     onSuccess: () => {
       setDeleting(null);
       client.invalidateQueries({ queryKey: ['entries'] });
+      client.invalidateQueries({ queryKey: ['trash'] });
       client.invalidateQueries({ queryKey: ['dashboard'] });
       client.invalidateQueries({ queryKey: ['activity'] });
-      notify('Entry deleted.');
+      notify('Entry moved to Trash.');
     },
   });
   const canManage = () => user.role !== 'cashier';
@@ -43,7 +44,7 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
     <>
       <div className={`table-scroll ${compact ? 'compact' : ''}`}>
         <table className="entry-table">
-          <thead><tr><th scope="col">Description</th><th scope="col">Brother</th><th scope="col" className="date-col">Date</th><th scope="col" className="amount-col">Amount</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" className="date-col">Date</th><th scope="col" className="amount-col">Amount</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
@@ -61,7 +62,7 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
                     <button className="icon-button" onClick={() => setViewing(entry)} aria-label={`View ${entry.title}`}><Eye size={17} /></button>
                     {canManage(entry) && <>
                       <button className="icon-button edit-action" onClick={() => setEditing(entry)} disabled={!online} aria-label={`Edit ${entry.title}`}><Pencil size={16} /></button>
-                      <button className="icon-button delete-action" onClick={() => { setDeleting(entry); deleteMutation.reset(); }} disabled={!online} aria-label={`Delete ${entry.title}`}><Trash2 size={16} /></button>
+                      <button className="icon-button delete-action" onClick={() => { setDeleting(entry); deleteMutation.reset(); }} disabled={!online} aria-label={`Move ${entry.title} to Trash`}><Trash2 size={16} /></button>
                     </>}
                   </div>
                 </td>
@@ -78,7 +79,7 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
           <div className={`detail-amount ${viewing.type}`}>{viewing.type === 'in' ? '+' : '−'}{formatMoney(viewing.amountMinor, user.currency)}</div>
           <div className="detail-grid">
             <div><small>Description</small><strong>{viewing.title}</strong></div>
-            <div><small>Brother</small><strong>{viewing.memberName || viewing.userName || 'Member'}</strong></div>
+            <div><small>Account</small><strong>{viewing.memberName || viewing.userName || 'Account'}</strong></div>
             <div><small>Category</small><strong>{viewing.category || '—'}</strong></div>
             <div><small>Entry date</small><strong>{dateLabel(viewing.occurredOn)}</strong></div>
             <div><small>Type</small><strong>{viewing.type === 'in' ? 'Cash in' : 'Cash out'}</strong></div>
@@ -86,13 +87,13 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
         </div>}
         {viewing?.imageCount > 0 && <div className="entry-detail-images"><h3>Attachments</h3>{imagesQuery.isPending ? <p className="muted">Loading images…</p> : imagesQuery.isError ? <p className="field-error">{imagesQuery.error.message}</p> : <div className="image-preview-grid detail-image-grid">{(imagesQuery.data?.images || []).map((image, index) => <a key={`${image.name}-${index}`} href={image.data} target="_blank" rel="noreferrer"><img src={image.data} alt={image.name || `Entry attachment ${index + 1}`} /></a>)}</div>}</div>}
       </Dialog>
-      <Dialog open={!!deleting} onClose={() => !deleteMutation.isPending && setDeleting(null)} title="Delete this entry?" description="This permanently removes the entry from the cashbook. The action remains recorded in Activity Logs.">
+      <Dialog open={!!deleting} onClose={() => !deleteMutation.isPending && setDeleting(null)} title="Move this entry to Trash?" description="The entry will be removed from the cashbook but can be restored from Trash later.">
         {deleting && <div className="form-stack">
           <div className="void-summary"><strong>{deleting.title}</strong><span>{formatMoney(deleting.amountMinor, user.currency)}</span></div>
           <FormError error={deleteMutation.error} />
           <div className="dialog-footer">
             <Button variant="secondary" disabled={deleteMutation.isPending} onClick={() => setDeleting(null)}>Cancel</Button>
-            <Button variant="danger" loading={deleteMutation.isPending} disabled={!online} onClick={() => deleteMutation.mutate()}><Trash2 size={16} /> Delete entry</Button>
+            <Button variant="danger" loading={deleteMutation.isPending} disabled={!online} onClick={() => deleteMutation.mutate()}><Trash2 size={16} /> Move to Trash</Button>
           </div>
         </div>}
       </Dialog>
@@ -110,7 +111,7 @@ export function RecentEntries({ type, title = 'Recent transactions' }) {
     <section className="panel recent-panel">
       <div className="panel-heading recent-heading">
         <div><h2>{title}</h2></div>
-        <div className="recent-actions"><MemberSelect value={memberId} onChange={setMemberId} label="Brother" /><Link to={`/transactions${type ? `?type=${type}` : ''}${memberId ? `&memberId=${memberId}` : ''}`} className="text-link">View all <ArrowRight size={16} /></Link></div>
+        <div className="recent-actions"><MemberSelect value={memberId} onChange={setMemberId} label="Account" /><Link to={`/transactions${type ? `?type=${type}` : ''}${memberId ? `&memberId=${memberId}` : ''}`} className="text-link">View all <ArrowRight size={16} /></Link></div>
       </div>
       <EntryTable entries={query.data?.items} loading={query.isPending} error={query.error} retry={query.refetch} compact />
     </section>

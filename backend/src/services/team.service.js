@@ -33,7 +33,7 @@ export async function createBrother(actor, input) {
     return { id: String(brother._id), name: brother.name, createdAt: brother.createdAt };
   } catch (error) {
     if (error.code === 11000)
-      throw new AppError(409, 'BROTHER_ALREADY_EXISTS', 'A brother with this name is already in the family list.');
+      throw new AppError(409, 'BROTHER_ALREADY_EXISTS', 'An account with this name already exists in the cashbook.');
     throw error;
   }
 }

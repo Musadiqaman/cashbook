@@ -49,7 +49,7 @@ export default function Settings() {
       client.invalidateQueries({ queryKey: ['entries'] });
       client.invalidateQueries({ queryKey: ['activity'] });
       setBrotherForm({ name: '' });
-      notify(`${result.member.name} added to the brothers list.`);
+      notify(`${result.member.name} added to the accounts list.`);
     },
   });
   const accountsQuery = useQuery({
@@ -121,16 +121,16 @@ export default function Settings() {
         <section className="panel team-admin-panel">
           <div className="setting-section-heading">
             <span className="setting-icon"><Users size={21} /></span>
-            <div><h2>Brothers</h2><p>Add each brother once. Saved names will appear in every cash entry.</p></div>
+            <div><h2>Accounts</h2><p>Add each account once. Saved names will appear in every cash entry.</p></div>
           </div>
-          <form className="admin-create-form brother-create-form" onSubmit={(event) => { event.preventDefault(); brotherMutation.mutate(brotherForm); }}>
+          <form className="admin-create-form account-create-form" onSubmit={(event) => { event.preventDefault(); brotherMutation.mutate(brotherForm); }}>
             <FormError error={brotherMutation.error} />
-            <Field label="Brother name"><input value={brotherForm.name} onChange={(event) => setBrotherForm({ name: event.target.value })} minLength={2} maxLength={80} required placeholder="Enter brother's name" /></Field>
-            <div className="setting-form-footer"><Button loading={brotherMutation.isPending} disabled={!online}><UserPlus size={17} /> Add brother</Button></div>
+            <Field label="Account name"><input value={brotherForm.name} onChange={(event) => setBrotherForm({ name: event.target.value })} minLength={2} maxLength={80} required placeholder="Enter account name" /></Field>
+            <div className="setting-form-footer"><Button loading={brotherMutation.isPending} disabled={!online}><UserPlus size={17} /> Add account</Button></div>
           </form>
           <div className="team-member-list">
-            <h3>Saved brothers</h3>
-            {brothersQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : brothersQuery.isError ? <p className="field-error">{brothersQuery.error.message}</p> : brothersQuery.data.members.length ? brothersQuery.data.members.map((member) => <div className="team-member-row" key={member.id}><span className="avatar">{initials(member.name)}</span><span><strong>{member.name}</strong><small>Family ledger member</small></span><span className="role-pill admin">Brother</span></div>) : <p className="muted">No brothers added yet.</p>}
+            <h3>Saved accounts</h3>
+            {brothersQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : brothersQuery.isError ? <p className="field-error">{brothersQuery.error.message}</p> : brothersQuery.data.members.length ? brothersQuery.data.members.map((member) => <div className="team-member-row" key={member.id}><span className="avatar">{initials(member.name)}</span><span><strong>{member.name}</strong><small>Ledger account</small></span><span className="role-pill admin">Account</span></div>) : <p className="muted">No accounts added yet.</p>}
           </div>
         </section>
       )}
@@ -138,7 +138,7 @@ export default function Settings() {
         <section className="panel team-admin-panel">
           <div className="setting-section-heading">
             <span className="setting-icon"><ShieldCheck size={21} /></span>
-            <div><h2>User accounts</h2><p>Create multiple Admin accounts and restricted Cashier logins. Super Admin remains a single account.</p></div>
+            <div><h2>Login accounts</h2><p>Create multiple Admin accounts and restricted Cashier logins. Super Admin remains a single account.</p></div>
           </div>
           <form className="admin-create-form" onSubmit={(event) => { event.preventDefault(); accountMutation.mutate({ ...accountForm, password: accountForm.password || undefined }); }}>
             <FormError error={accountMutation.error} />

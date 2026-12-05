@@ -56,7 +56,7 @@ export default function Transactions() {
             {[['', 'All entries'], ['in', 'Cash in'], ['out', 'Cash out']].map(([value, label]) => <button key={value} onClick={() => change('type', value)} className={filters.type === value ? 'active' : ''} aria-pressed={filters.type === value}>{label}</button>)}
           </div>
           <div className="filter-actions transaction-filter-actions">
-            <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Brother" />
+            <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Account" />
             <label className="member-select category-select"><span>Category</span><select value={filters.category} onChange={(event) => change('category', event.target.value)}><option value="">All categories</option>{categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <button className={`filter-toggle ${expanded ? 'active' : ''}`} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}><Filter size={17} /> Dates</button>
           </div>

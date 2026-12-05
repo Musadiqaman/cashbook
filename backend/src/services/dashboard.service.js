@@ -20,7 +20,7 @@ export async function dashboard(actor, range) {
   let brothers = allBrothers;
   if (range.memberId) {
     brothers = allBrothers.filter((brother) => String(brother._id) === range.memberId);
-    if (!brothers.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This brother is not in your family ledger.');
+    if (!brothers.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
   }
   const entryFilter = brotherEntryFilter(brothers);
   const days = dayCount(range.from, range.to);

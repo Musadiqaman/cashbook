@@ -133,6 +133,14 @@ test('admins can review, edit and delete entries created by other users', async 
   const remove = await call(adminTwo, 'delete', `/api/entries/${entry.id}`);
   assert.equal(remove.status, 200);
   assert.equal((await call(owner, 'get', '/api/entries')).body.items.length, 0);
+  const trash = await call(owner, 'get', '/api/trash');
+  assert.equal(trash.status, 200);
+  assert.equal(trash.body.items.length, 1);
+  assert.equal(trash.body.items[0].status, 'trashed');
+  const restored = await call(owner, 'patch', `/api/trash/${entry.id}/restore`);
+  assert.equal(restored.status, 200, restored.text);
+  assert.equal(restored.body.restored, true);
+  assert.equal((await call(owner, 'get', '/api/entries')).body.items.length, 1);
 });
 
 test('entry creation uses server date and requires a saved brother', async () => {
@@ -168,10 +176,11 @@ test('edits and deletes are recorded in shared Activity Logs', async () => {
   assert.equal(updated.body.entry.amountMinor, 12550);
   const deleted = await call(owner, 'delete', `/api/entries/${entry.id}`);
   assert.equal(deleted.status, 200, deleted.text);
-  assert.equal(deleted.body.deleted, true);
+  assert.equal(deleted.body.trashed, true);
   assert.equal((await call(adminOne, 'get', '/api/entries')).body.items.length, 0);
+  assert.equal((await call(adminOne, 'get', '/api/trash')).body.items.length, 1);
   const logs = await call(adminTwo, 'get', '/api/team/activity');
-  assert.deepEqual(logs.body.items.map((item) => item.action), ['entry_deleted', 'entry_updated', 'entry_created']);
+  assert.deepEqual(logs.body.items.map((item) => item.action), ['entry_trashed', 'entry_updated', 'entry_created']);
   assert.equal(logs.body.items[0].actorName, 'Ayesha Khan');
   assert.equal(logs.body.items[0].details.title, 'Updated payment');
 });
@@ -181,9 +190,41 @@ test('Super Admin can delete an entry recorded by another Admin', async () => {
   const deleted = await call(owner, 'delete', `/api/entries/${created.body.entry.id}`);
   assert.equal(deleted.status, 200);
   const logs = await call(owner, 'get', '/api/team/activity');
-  assert.equal(logs.body.items[0].action, 'entry_deleted');
+  assert.equal(logs.body.items[0].action, 'entry_trashed');
   assert.equal(logs.body.items[0].actorName, 'Ayesha Khan');
   assert.equal(logs.body.items[0].targetUserName, 'Hamza Ali');
+});
+
+test('Trash supports restore and permanent deletion, and cashiers cannot access it', async () => {
+  const created = await create(owner, input({ title: 'Recoverable payment' }));
+  const entryId = created.body.entry.id;
+  const moved = await call(owner, 'delete', `/api/entries/${entryId}`);
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.trashed, true);
+
+  const denied = await call(cashier, 'get', '/api/trash');
+  assert.equal(denied.status, 403);
+
+  const trash = await call(adminOne, 'get', '/api/trash');
+  assert.equal(trash.status, 200);
+  assert.equal(trash.body.items[0].title, 'Recoverable payment');
+
+  const restored = await call(adminOne, 'patch', `/api/trash/${entryId}/restore`);
+  assert.equal(restored.status, 200, restored.text);
+  assert.equal(restored.body.restored, true);
+  assert.equal((await call(owner, 'get', '/api/trash')).body.items.length, 0);
+  assert.equal((await call(owner, 'get', '/api/entries')).body.items.length, 1);
+
+  await call(owner, 'delete', `/api/entries/${entryId}`);
+  const permanentlyDeleted = await call(adminTwo, 'delete', `/api/trash/${entryId}`);
+  assert.equal(permanentlyDeleted.status, 200, permanentlyDeleted.text);
+  assert.equal(permanentlyDeleted.body.permanentlyDeleted, true);
+  assert.equal((await call(owner, 'get', '/api/trash')).body.items.length, 0);
+  assert.equal(await models.Entry.findById(entryId), null);
+
+  const logs = await call(owner, 'get', '/api/team/activity');
+  assert.equal(logs.body.items.some((item) => item.action === 'entry_restored'), true);
+  assert.equal(logs.body.items.some((item) => item.action === 'entry_permanently_deleted'), true);
 });
 
 test('new admin account creation is logged and existing unassigned legacy accounts can be linked', async () => {

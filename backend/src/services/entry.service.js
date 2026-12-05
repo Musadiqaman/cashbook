@@ -8,7 +8,7 @@ const asId = (value) => (value ? String(value) : null);
 
 export function publicEntry(entry) {
   const brotherId = entry.memberId || entry.userId;
-  const brotherName = entry.memberName || entry.userName || entry.creatorName || 'Brother';
+  const brotherName = entry.memberName || entry.userName || entry.creatorName || 'Account';
   return {
     id: String(entry._id),
     type: entry.type,
@@ -25,6 +25,9 @@ export function publicEntry(entry) {
     version: entry.version,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
+    status: entry.status || 'posted',
+    deletedAt: entry.deletedAt || null,
+    deletedByName: entry.deletedByName || null,
   };
 }
 
@@ -69,14 +72,14 @@ function selectedBrothers(brothers, brotherId) {
   if (!brotherId) return brothers;
   const selected = brothers.filter((brother) => String(brother._id) === brotherId);
   if (!selected.length)
-    throw new AppError(404, 'BROTHER_NOT_FOUND', 'This brother is not in your family ledger.');
+    throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
   return selected;
 }
 
 async function resolveBrother(actor, requestedId) {
   if (!requestedId)
-    throw new AppError(400, 'BROTHER_REQUIRED', 'Select the brother whose ledger this entry belongs to.', {
-      memberId: 'Select a brother.',
+    throw new AppError(400, 'BROTHER_REQUIRED', 'Select the account this entry belongs to.', {
+      memberId: 'Select an account.',
     });
   const brother = await Brother.findOne({
     _id: requestedId,
@@ -84,8 +87,8 @@ async function resolveBrother(actor, requestedId) {
     active: true,
   }).select('_id name').lean();
   if (!brother)
-    throw new AppError(400, 'INVALID_MEMBER', 'Select a valid brother from this family ledger.', {
-      memberId: 'Select a valid brother.',
+    throw new AppError(400, 'INVALID_MEMBER', 'Select a valid account from this cashbook.', {
+      memberId: 'Select a valid account.',
     });
   return brother;
 }
@@ -123,9 +126,70 @@ export async function listEntries(actor, query) {
     items: items.map((entry) => {
       const brotherKey = String(entry.memberId || entry.userId);
       const brother = brothers.find((item) => String(item._id) === brotherKey || String(item.legacyUserId) === brotherKey);
-      return publicEntry({ ...entry, memberId: brother?._id || entry.memberId || entry.userId, memberName: brother?.name || names.get(brotherKey) || 'Brother' });
+      return publicEntry({ ...entry, memberId: brother?._id || entry.memberId || entry.userId, memberName: brother?.name || names.get(brotherKey) || 'Account' });
     }),
     nextCursor: hasMore ? packCursor(items.at(-1), scope) : null,
+    hasMore,
+  };
+}
+
+
+export async function listTrash(actor, query) {
+  const accounts = selectedBrothers(await workspaceBrothers(actor), query.memberId);
+  const workspaceUsers = await User.find({ workspaceId: actor.workspaceId }).select('_id').lean();
+  const creatorIds = workspaceUsers.map((user) => user._id);
+  if (!creatorIds.length) return { items: [], hasMore: false };
+
+  const accountIds = accounts.map((account) => account._id);
+  const legacyUserIds = accounts.filter((account) => account.legacyUserId).map((account) => account.legacyUserId);
+  const memberClauses = [{ memberId: { $in: accountIds } }];
+  if (legacyUserIds.length) {
+    memberClauses.push({ memberId: { $in: legacyUserIds } });
+    memberClauses.push({ memberId: { $exists: false }, userId: { $in: legacyUserIds } });
+  }
+  const filter = { status: 'trashed', userId: { $in: creatorIds }, $or: memberClauses };
+  if (query.type) filter.type = query.type;
+  if (query.category) filter.category = query.category;
+  if (query.reference) filter.reference = query.reference;
+  if (query.from || query.to) {
+    filter.occurredOn = {
+      ...(query.from ? { $gte: query.from } : {}),
+      ...(query.to ? { $lte: query.to } : {}),
+    };
+  }
+
+  const rows = await Entry.find(filter)
+    .select('-images')
+    .sort({ deletedAt: -1, _id: -1 })
+    .skip(query.offset || 0)
+    .limit(query.limit + 1)
+    .maxTimeMS(5000)
+    .lean();
+  const hasMore = rows.length > query.limit;
+  const items = rows.slice(0, query.limit);
+  const names = new Map();
+  for (const account of accounts) {
+    names.set(String(account._id), account.name);
+    if (account.legacyUserId) names.set(String(account.legacyUserId), account.name);
+  }
+  const creators = await User.find({
+    _id: { $in: items.map((entry) => entry.userId) },
+    workspaceId: actor.workspaceId,
+  }).select('_id name').lean();
+  const creatorNames = new Map(creators.map((creator) => [String(creator._id), creator.name]));
+
+  return {
+    items: items.map((entry) => {
+      const accountKey = String(entry.memberId || entry.userId);
+      const account = accounts.find((item) =>
+        String(item._id) === accountKey || String(item.legacyUserId) === accountKey);
+      return publicEntry({
+        ...entry,
+        memberId: account?._id || entry.memberId || entry.userId,
+        memberName: account?.name || names.get(accountKey) || 'Account',
+        creatorName: creatorNames.get(String(entry.userId)) || null,
+      });
+    }),
     hasMore,
   };
 }
@@ -149,7 +213,7 @@ async function assertEntryWindowOpen(user) {
 
 function logEntry(actor, action, entry, extra = {}) {
   const brotherId = entry.memberId || entry.userId;
-  const brotherName = entry.memberName || entry.userName || 'Brother';
+  const brotherName = entry.memberName || entry.userName || 'Account';
   return ActivityLog.create({
     workspaceId: actor.workspaceId,
     actorId: actor._id,
@@ -223,7 +287,7 @@ async function existingEntry(actor, id, includeImages = false) {
     workspaceId: actor.workspaceId,
     $or: [{ _id: entry.memberId || entry.userId }, { legacyUserId: entry.memberId || entry.userId }],
   }).select('_id name').lean();
-  if (!brother) throw new AppError(404, 'BROTHER_NOT_FOUND', 'The brother linked to this entry no longer exists.');
+  if (!brother) throw new AppError(404, 'BROTHER_NOT_FOUND', 'The account linked to this entry no longer exists.');
   return { ...entry, memberId: brother._id, creatorName: creator.name, memberName: brother.name };
 }
 
@@ -262,10 +326,88 @@ export async function editEntry(actor, id, input) {
 
 export async function deleteEntry(actor, id) {
   const entry = await existingEntry(actor, id);
-  const result = await Entry.deleteOne({ _id: id, userId: entry.userId, version: entry.version });
+  if (entry.status !== 'posted')
+    throw new AppError(409, 'ENTRY_NOT_ACTIVE', 'Only active entries can be moved to Trash.');
+  const now = new Date();
+  const after = {
+    ...entry,
+    status: 'trashed',
+    deletedAt: now,
+    deletedBy: actor._id,
+    deletedByName: actor.name,
+    version: entry.version + 1,
+    updatedAt: now,
+  };
+  const updated = await Entry.findOneAndUpdate(
+    { _id: id, userId: entry.userId, status: 'posted', version: entry.version },
+    {
+      $set: {
+        status: 'trashed',
+        deletedAt: now,
+        deletedBy: actor._id,
+        deletedByName: actor.name,
+        updatedAt: now,
+      },
+      $inc: { version: 1 },
+      $push: {
+        history: {
+          action: 'trash',
+          before: publicEntry(entry),
+          after: publicEntry(after),
+          version: entry.version + 1,
+          createdAt: now,
+        },
+      },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!updated) throw conflict();
+  await logEntry(actor, 'entry_trashed', { ...updated.toObject(), memberName: entry.memberName });
+  return { id: String(id), trashed: true };
+}
+
+export async function restoreEntry(actor, id) {
+  const entry = await existingEntry(actor, id);
+  if (entry.status !== 'trashed')
+    throw new AppError(409, 'ENTRY_NOT_TRASHED', 'This entry is not in Trash.');
+  const now = new Date();
+  const after = { ...entry, status: 'posted', deletedAt: null, deletedByName: null, version: entry.version + 1, updatedAt: now };
+  const updated = await Entry.findOneAndUpdate(
+    { _id: id, userId: entry.userId, status: 'trashed', version: entry.version },
+    {
+      $set: { status: 'posted', updatedAt: now },
+      $unset: { deletedAt: 1, deletedBy: 1, deletedByName: 1 },
+      $inc: { version: 1 },
+      $push: {
+        history: {
+          action: 'restore',
+          before: publicEntry(entry),
+          after: publicEntry(after),
+          version: entry.version + 1,
+          createdAt: now,
+        },
+      },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!updated) throw conflict();
+  await logEntry(actor, 'entry_restored', { ...updated.toObject(), memberName: entry.memberName });
+  return { id: String(id), restored: true };
+}
+
+export async function permanentlyDeleteEntry(actor, id) {
+  const entry = await existingEntry(actor, id);
+  if (entry.status !== 'trashed')
+    throw new AppError(409, 'ENTRY_NOT_TRASHED', 'Move this entry to Trash before permanently deleting it.');
+  const result = await Entry.deleteOne({
+    _id: id,
+    userId: entry.userId,
+    status: 'trashed',
+    version: entry.version,
+  });
   if (!result.deletedCount) throw conflict();
-  await logEntry(actor, 'entry_deleted', entry);
-  return { id: String(id), deleted: true };
+  await logEntry(actor, 'entry_permanently_deleted', entry);
+  return { id: String(id), deleted: true, permanentlyDeleted: true };
 }
 
 export async function entryImages(actor, id) {
@@ -287,7 +429,7 @@ export async function entryHistory(actor, id) {
   const legacy = await AuditEvent.find({ userId: entry.userId, entryId: entry._id }).sort({ createdAt: -1 }).limit(50).maxTimeMS(5000).lean();
   const events = [...legacy, ...(entry.history || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || (b.version || 0) - (a.version || 0)).slice(0, 50);
   return {
-    entry: publicEntry({ ...entry, memberId: brother?._id || entry.memberId, memberName: brother?.name || 'Brother', creatorName: creator?.name }),
+    entry: publicEntry({ ...entry, memberId: brother?._id || entry.memberId, memberName: brother?.name || 'Account', creatorName: creator?.name }),
     events: events.map((event) => ({ id: String(event._id), action: event.action, before: event.before, after: event.after, reason: event.reason, createdAt: event.createdAt })),
     limit: 50,
   };

@@ -3705,20 +3705,20 @@ b {
 .stacked-member-select select { width: 100%; }
 
 
-/* Brother-ledger filters and compact brother creation form */
+/* Account-ledger filters and compact account creation form */
 .dashboard-family-filters .member-select { min-width: 220px; }
 .dashboard-family-filters .member-select select { min-width: 150px; }
 .category-select { min-width: 165px; }
-.brother-create-form { grid-template-columns: minmax(220px, 1fr) auto; max-width: 640px; }
-.brother-create-form .setting-form-footer { grid-column: auto; }
-.brother-create-form .form-error { grid-column: 1 / -1; }
+.account-create-form { grid-template-columns: minmax(220px, 1fr) auto; max-width: 640px; }
+.account-create-form .setting-form-footer { grid-column: auto; }
+.account-create-form .form-error { grid-column: 1 / -1; }
 @media (max-width: 640px) {
   .dashboard-family-filters .member-select,
   .dashboard-family-filters .member-select select,
   .category-select { width: 100%; min-width: 0; }
-  .brother-create-form { grid-template-columns: 1fr; }
-  .brother-create-form .setting-form-footer,
-  .brother-create-form .form-error { grid-column: auto; }
+  .account-create-form { grid-template-columns: 1fr; }
+  .account-create-form .setting-form-footer,
+  .account-create-form .form-error { grid-column: auto; }
 }
 
 
@@ -3767,7 +3767,7 @@ b {
 .date-filter-popover > button:hover,
 .date-filter-popover > button.selected { background: #fff0e9; color: #d83c20; }
 
-/* Consistent select styling across Brother, category, role, currency and filter fields. */
+/* Consistent select styling across Account, category, role, currency and filter fields. */
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -4151,5 +4151,28 @@ textarea:focus {
   .camera-dialog-actions .image-upload-button {
     width: 100%;
     justify-content: center;
+  }
+}
+
+
+/* Trash page details */
+.trash-deleted-by {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.trash-warning {
+  margin: 0;
+}
+.trash-page .page-heading .member-select {
+  min-width: 190px;
+}
+@media (max-width: 640px) {
+  .trash-page .page-heading {
+    align-items: flex-start;
+  }
+  .trash-page .page-heading .member-select {
+    width: 100%;
   }
 }

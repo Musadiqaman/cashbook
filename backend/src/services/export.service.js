@@ -53,7 +53,7 @@ async function reportRows(user, query) {
   let selected = brothers;
   if (query.memberId) {
     selected = brothers.filter((brother) => String(brother._id) === query.memberId);
-    if (!selected.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This brother is not in your family ledger.');
+    if (!selected.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
   }
   const rows = await Entry.find(filterFor(selected, query)).select('-images').sort({ occurredOn: -1, _id: -1 }).limit(10001).maxTimeMS(10000).lean();
   if (rows.length > 10000)
@@ -64,8 +64,8 @@ async function reportRows(user, query) {
     if (brother.legacyUserId) names.set(String(brother.legacyUserId), brother.name);
   }
   return {
-    memberName: query.memberId ? selected[0].name : 'All brothers',
-    rows: rows.map((entry) => ({ ...entry, memberName: names.get(String(entry.memberId || entry.userId)) || 'Brother' })),
+    memberName: query.memberId ? selected[0].name : 'All accounts',
+    rows: rows.map((entry) => ({ ...entry, memberName: names.get(String(entry.memberId || entry.userId)) || 'Account' })),
   };
 }
 
@@ -103,7 +103,7 @@ export async function exportPdf(user, query) {
     content += pdfText('DATE', 46, tableTop - 14, 7, 'F2', '1 1 1');
     content += pdfText('TYPE', 111, tableTop - 14, 7, 'F2', '1 1 1');
     content += pdfText('DESCRIPTION / CATEGORY', 176, tableTop - 14, 7, 'F2', '1 1 1');
-    content += pdfText('BROTHER', 388, tableTop - 14, 7, 'F2', '1 1 1');
+    content += pdfText('ACCOUNT', 388, tableTop - 14, 7, 'F2', '1 1 1');
     content += pdfText('AMOUNT', 510, tableTop - 14, 7, 'F2', '1 1 1');
     let y = tableTop - 39;
     if (!pageRows.length) content += pdfText('No transactions match the selected filters.', 48, y, 10, 'F1', '0.43 0.48 0.45');

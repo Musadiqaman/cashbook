@@ -9,15 +9,15 @@ export function useMembers() {
     staleTime: 60000,
   });
 }
-export function MemberSelect({ value = '', onChange, label = 'Brother', className = '', allowAll = true, required = false, stacked = false }) {
+export function MemberSelect({ value = '', onChange, label = 'Account', className = '', allowAll = true, required = false, stacked = false }) {
   const query = useMembers();
   const members = query.data?.members || [];
   return (
     <label className={`member-select ${stacked ? 'stacked-member-select' : ''} ${className}`}>
       {label && <span>{label}</span>}
       <select value={value} onChange={(event) => onChange(event.target.value)} disabled={query.isPending} required={required}>
-        {allowAll && <option value="">All brothers</option>}
-        {!allowAll && <option value="">Select a brother</option>}
+        {allowAll && <option value="">All accounts</option>}
+        {!allowAll && <option value="">Select an account</option>}
         {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
       </select>
     </label>

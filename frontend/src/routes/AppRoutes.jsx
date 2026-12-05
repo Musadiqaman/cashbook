@@ -9,13 +9,14 @@ const CashPage = lazy(() => import('../pages/CashPage.jsx'));
 const Transactions = lazy(() => import('../pages/Transactions.jsx'));
 const Settings = lazy(() => import('../pages/Settings.jsx'));
 const Activity = lazy(() => import('../pages/Activity.jsx'));
+const Trash = lazy(() => import('../pages/Trash.jsx'));
 function Protected() { const { user } = useAuth(); return user ? <Outlet /> : <Navigate to="/login" replace />; }
 function Guest() { const { user } = useAuth(); return user ? <Navigate to={user.role === 'cashier' ? '/cash-in' : '/'} replace /> : <Outlet />; }
 function AdminOnly({ children }) { const { user } = useAuth(); return user?.role === 'cashier' ? <Navigate to="/cash-in" replace /> : children; }
 export function App() {
   const { loading, error, refresh } = useAuth(), location = useLocation();
   useEffect(() => {
-    const titles = { '/': 'Overview', '/cash-in': 'Cash in', '/cash-out': 'Cash out', '/transactions': 'Transactions', '/settings': 'Settings', '/activity': 'Activity Logs', '/login': 'Sign in', '/register': 'Create an account' };
+    const titles = { '/': 'Overview', '/cash-in': 'Cash in', '/cash-out': 'Cash out', '/transactions': 'Transactions', '/settings': 'Settings', '/activity': 'Activity Logs', '/trash': 'Trash', '/login': 'Sign in', '/register': 'Create an account' };
     document.title = `${titles[location.pathname] || 'Cashbook'} · Cashbook`;
     window.scrollTo(0, 0);
   }, [location.pathname]);
@@ -30,6 +31,7 @@ export function App() {
         <Route path="cash-out" element={<CashPage type="out" key="out" />} />
         <Route path="transactions" element={<AdminOnly><Transactions /></AdminOnly>} />
         <Route path="activity" element={<Activity />} />
+        <Route path="trash" element={<AdminOnly><Trash /></AdminOnly>} />
         <Route path="settings" element={<AdminOnly><Settings /></AdminOnly>} />
       </Route></Route>
       <Route path="*" element={<Navigate to="/" replace />} />

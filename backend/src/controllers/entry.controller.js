@@ -16,6 +16,12 @@ export const edit = async (req, res) =>
   res.json({ entry: await service.editEntry(req.user, parse(idSchema, req.params.id), entryInput(editSchema, req.body, req.user)) });
 export const remove = async (req, res) =>
   res.json(await service.deleteEntry(req.user, parse(idSchema, req.params.id)));
+export const trash = async (req, res) =>
+  res.json(await service.listTrash(req.user, parse(querySchema, req.query)));
+export const restore = async (req, res) =>
+  res.json(await service.restoreEntry(req.user, parse(idSchema, req.params.id)));
+export const permanentlyRemove = async (req, res) =>
+  res.json(await service.permanentlyDeleteEntry(req.user, parse(idSchema, req.params.id)));
 export const history = async (req, res) =>
   res.json(await service.entryHistory(req.user, parse(idSchema, req.params.id)));
 

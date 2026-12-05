@@ -10,7 +10,7 @@ const activitySchema = new Schema(
     entryId: { type: Schema.Types.ObjectId },
     action: {
       type: String,
-      enum: ['entry_created', 'entry_updated', 'entry_deleted', 'admin_created', 'admin_linked', 'cashier_created', 'cashier_linked', 'brother_created'],
+      enum: ['entry_created', 'entry_updated', 'entry_deleted', 'entry_trashed', 'entry_restored', 'entry_permanently_deleted', 'admin_created', 'admin_linked', 'cashier_created', 'cashier_linked', 'brother_created'],
       required: true,
     },
     details: { type: Schema.Types.Mixed, default: {} },

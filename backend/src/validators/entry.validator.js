@@ -19,7 +19,7 @@ const fields = {
   amount: z.string(),
   title: z.string().trim().min(2, 'Add a short description.').max(100),
   category: z.string().trim().max(40).optional(),
-  memberId: z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid brother.').optional(),
+  memberId: z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid account.').optional(),
   images: z.array(imageSchema).max(4, 'You can attach up to four images.').optional(),
 };
 const imageLimit = (value) => !value.images || value.images.reduce((sum, image) => sum + image.data.length, 0) <= 3200000;
@@ -36,6 +36,7 @@ export const querySchema = z.object({
   reference: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]*$/).max(40).optional(),
   cursor: z.string().max(1000).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).max(10000).default(0),
 }).strict().refine((v) => !v.from || !v.to || v.from <= v.to, {
   message: 'The start date must come before the end date.', path: ['from'],
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Activity,
-  Settings, LogOut, Moon, Sun, Download, WifiOff,
+  Settings, LogOut, Moon, Sun, Download, WifiOff, Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
@@ -17,6 +17,7 @@ const links = [
   { to: '/cash-out', label: 'Cash out', icon: ArrowUpRight },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { to: '/activity', label: 'Activity Logs', icon: Activity },
+  { to: '/trash', label: 'Trash', icon: Trash2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 export function Layout() {

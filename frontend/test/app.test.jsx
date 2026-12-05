@@ -10,6 +10,7 @@ import Transactions from '../src/pages/Transactions.jsx';
 import Settings from '../src/pages/Settings.jsx';
 import AuthPage from '../src/pages/AuthPage.jsx';
 import Dashboard from '../src/pages/Dashboard.jsx';
+import Trash from '../src/pages/Trash.jsx';
 import { ThemeProvider } from '../src/context/ThemeContext.jsx';
 import { api, ApiError } from '../src/services/api.js';
 const mocks = vi.hoisted(() => ({
@@ -71,12 +72,12 @@ beforeEach(() => {
   document.documentElement.dataset.theme = 'light';
 });
 describe('cash entry workflows', () => {
-  it('submits cash in as a decimal string with an idempotency key and selected brother', async () => {
+  it('submits cash in as a decimal string with an idempotency key and selected account', async () => {
     api.mockImplementation((path) => Promise.resolve(path === '/team/members' ? { members: [{ id: 'user1', name: 'Ayesha Khan', role: 'admin' }] } : { entry }));
     mount(<EntryForm type="in" />);
     const user = userEvent.setup();
     await screen.findByRole('option', { name: 'Ayesha Khan' });
-    await user.selectOptions(screen.getByLabelText('Brother'), 'user1');
+    await user.selectOptions(screen.getByLabelText('Account'), 'user1');
     await user.type(screen.getByLabelText(/Amount/), '125.50');
     await user.type(screen.getByLabelText('Description'), 'Client invoice');
     await user.click(screen.getByRole('button', { name: /Record cash in/ }));
@@ -89,12 +90,12 @@ describe('cash entry workflows', () => {
     expect(createCall[1].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue(''));
   });
-  it('cash out form includes a brother selector and expense category', async () => {
+  it('cash out form includes an account selector and expense category', async () => {
     api.mockImplementation((path) => Promise.resolve(path === '/team/members' ? { members: [{ id: 'user1', name: 'Ayesha Khan', role: 'admin' }] } : { entry: { ...entry, type: 'out' } }));
     mount(<EntryForm type="out" />);
     const user = userEvent.setup();
     await screen.findByRole('option', { name: 'Ayesha Khan' });
-    await user.selectOptions(screen.getByLabelText('Brother'), 'user1');
+    await user.selectOptions(screen.getByLabelText('Account'), 'user1');
     await user.type(screen.getByLabelText(/Amount/), '42.25');
     await user.type(screen.getByLabelText('Description'), 'Office supplies');
     expect(screen.getByLabelText('Expense category')).toBeInTheDocument();
@@ -109,7 +110,7 @@ describe('cash entry workflows', () => {
     api.mockResolvedValue({ members: [{ id: 'user1', name: 'Ayesha Khan' }] });
     mount(<EntryForm />);
     await screen.findByRole('option', { name: 'Ayesha Khan' });
-    fireEvent.change(screen.getByLabelText('Brother'), { target: { value: 'user1' } });
+    fireEvent.change(screen.getByLabelText('Account'), { target: { value: 'user1' } });
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '1.001' } });
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Invoice' } });
     fireEvent.click(screen.getByRole('button', { name: /Record cash in/ }));
@@ -126,7 +127,7 @@ describe('cash entry workflows', () => {
     mount(<EntryForm />);
     const user = userEvent.setup();
     await screen.findByRole('option', { name: 'Ayesha Khan' });
-    await user.selectOptions(screen.getByLabelText('Brother'), 'user1');
+    await user.selectOptions(screen.getByLabelText('Account'), 'user1');
     await user.type(screen.getByLabelText(/Amount/), '12.30');
     await user.type(screen.getByLabelText('Description'), 'Payment');
     await user.click(screen.getByRole('button', { name: /Record cash in/ }));
@@ -152,14 +153,31 @@ describe('cash entry workflows', () => {
     ]);
   });
   it('deletes an entry after confirmation instead of voiding it', async () => {
-    api.mockResolvedValue({ deleted: true });
+    api.mockResolvedValue({ trashed: true });
     mount(<EntryTable entries={[entry]} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Delete Client payment' }));
-    await user.click(screen.getByRole('button', { name: 'Delete entry' }));
+    await user.click(screen.getByRole('button', { name: 'Move Client payment to Trash' }));
+    await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
     await waitFor(() => expect(api).toHaveBeenCalledWith('/entries/123', { method: 'DELETE' }));
   });
 });
+describe('trash workflows', () => {
+  it('restores a trashed entry and can permanently delete it', async () => {
+    api.mockImplementation((path) => {
+      if (path.startsWith('/trash?')) return Promise.resolve({ items: [{ ...entry, status: 'trashed', deletedAt: '2026-10-02T10:00:00.000Z', deletedByName: 'Ayesha Khan' }], hasMore: false });
+      return Promise.resolve({ restored: true, permanentlyDeleted: true });
+    });
+    mount(<Trash />);
+    const user = userEvent.setup();
+    await screen.findByText('Client payment');
+    await user.click(screen.getByRole('button', { name: 'Restore Client payment' }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/trash/123/restore', { method: 'PATCH' }));
+    await user.click(screen.getByRole('button', { name: 'Permanently delete Client payment' }));
+    await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/trash/123', { method: 'DELETE' }));
+  });
+});
+
 describe('account and navigation workflows', () => {
   it('login sends credentials to the backend and accepts the secure session', async () => {
     const result = { user: mocks.user, csrfToken: 'memory-only' };
@@ -235,7 +253,7 @@ describe('account and navigation workflows', () => {
     expect(screen.queryByText('Net cash flow')).not.toBeInTheDocument();
     expect(screen.queryByText('Recent transactions')).not.toBeInTheDocument();
     expect(screen.getByText('Cash flow')).toBeInTheDocument();
-    expect(screen.getByText('Brother summary')).toBeInTheDocument();
+    expect(screen.getByText('Account summary')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Today/ })).toBeInTheDocument();
   });
   it('dark mode updates the page and persists only appearance preference', async () => {

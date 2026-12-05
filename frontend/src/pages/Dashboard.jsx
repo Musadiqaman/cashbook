@@ -72,7 +72,7 @@ export default function Dashboard() {
         </div>
       </div>
       <div className="dashboard-filter-row dashboard-family-filters">
-        <MemberSelect value={memberId} onChange={setMemberId} label="Brother" />
+        <MemberSelect value={memberId} onChange={setMemberId} label="Account" />
         <div className="dashboard-date-picker">
           <button className={`date-filter-trigger ${dateOpen ? 'active' : ''}`} onClick={() => setDateOpen(!dateOpen)} aria-expanded={dateOpen}>
             <CalendarDays size={17} /><span>{labels[period]}</span><ChevronDown size={16} />
@@ -95,7 +95,7 @@ export default function Dashboard() {
           <article className="stat-card balance-card">
             <div className="stat-top"><span>Balance</span><span className="stat-icon balance"><Wallet size={20} /></span></div>
             {query.data ? <h2>{formatMoney(query.data.balanceMinor, user.currency)}</h2> : <Skeleton className="stat-skeleton" />}
-            <div className="balance-bottom"><span><span className="balance-dot" /> {memberId ? 'Selected brother balance' : 'Family balance'}</span></div>
+            <div className="balance-bottom"><span><span className="balance-dot" /> {memberId ? 'Selected account balance' : 'Family balance'}</span></div>
             <div className="balance-orbit" />
           </article>
           <article className="stat-card">
@@ -115,8 +115,8 @@ export default function Dashboard() {
             {!query.data ? <Skeleton className="chart-skeleton" /> : query.data.series?.length ? <FlowChart data={query.data.series} currency={user.currency} id={chartId} /> : <EmptyState icon={TrendingUp} title="No entries in this period" message="Choose another date range or record a new entry." />}
           </section>
           <section className="panel member-overview-panel">
-            <div className="panel-heading"><div><h2><Users size={18} /> Brother summary</h2><p>Cash totals by brother for this period.</p></div></div>
-            {!query.data ? <Skeleton className="chart-skeleton" /> : query.data.members?.length ? <div className="member-summary-list">{query.data.members.map((brother) => <div className="member-summary-row" key={brother.id}><div><strong>{brother.name}</strong><small>Balance: {formatMoney(brother.balanceMinor, user.currency)}</small></div><div className="member-summary-values"><span className="amount-in">+{formatMoney(brother.inMinor, user.currency)}</span><span className="amount-out">−{formatMoney(brother.outMinor, user.currency)}</span></div></div>)}</div> : <EmptyState icon={Users} title="No brothers added" message="Add brothers in Settings to start tracking individual ledgers." />}
+            <div className="panel-heading"><div><h2><Users size={18} /> Account summary</h2><p>Cash totals by account for this period.</p></div></div>
+            {!query.data ? <Skeleton className="chart-skeleton" /> : query.data.members?.length ? <div className="member-summary-list">{query.data.members.map((account) => <div className="member-summary-row" key={account.id}><div><strong>{account.name}</strong><small>Balance: {formatMoney(account.balanceMinor, user.currency)}</small></div><div className="member-summary-values"><span className="amount-in">+{formatMoney(account.inMinor, user.currency)}</span><span className="amount-out">−{formatMoney(account.outMinor, user.currency)}</span></div></div>)}</div> : <EmptyState icon={Users} title="No accounts added" message="Add accounts in Settings to start tracking individual ledgers." />}
           </section>
         </div>
       </>}

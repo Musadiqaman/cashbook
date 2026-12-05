@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, ArrowDownLeft, ArrowUpRight, UserPlus, Pencil, Trash2 } from 'lucide-react';
+import { Activity, ArrowDownLeft, ArrowUpRight, UserPlus, Pencil, Trash2, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, queryString } from '../services/api.js';
 import { formatMoney } from '../utils/format.js';
@@ -10,17 +10,21 @@ function actionLabel(item) {
   if (item.action === 'entry_created') return 'recorded an entry';
   if (item.action === 'entry_updated') return 'updated an entry';
   if (item.action === 'entry_deleted') return 'deleted an entry';
+  if (item.action === 'entry_trashed') return 'moved an entry to Trash';
+  if (item.action === 'entry_restored') return 'restored an entry from Trash';
+  if (item.action === 'entry_permanently_deleted') return 'permanently deleted an entry';
   if (item.action === 'admin_created') return 'created an Admin account';
   if (item.action === 'admin_linked') return 'linked an existing Admin account';
   if (item.action === 'cashier_created') return 'created a cashier account';
   if (item.action === 'cashier_linked') return 'linked an existing cashier account';
-  if (item.action === 'brother_created') return 'added a brother to the ledger';
+  if (item.action === 'brother_created') return 'added an account to the ledger';
   return 'made a change';
 }
 function ActionIcon({ item }) {
   if (item.action === 'entry_created') return item.details?.type === 'out' ? <ArrowUpRight size={18} /> : <ArrowDownLeft size={18} />;
   if (item.action === 'entry_updated') return <Pencil size={18} />;
-  if (item.action === 'entry_deleted') return <Trash2 size={18} />;
+  if (['entry_deleted', 'entry_trashed', 'entry_permanently_deleted'].includes(item.action)) return <Trash2 size={18} />;
+  if (item.action === 'entry_restored') return <RotateCcw size={18} />;
   if (item.action === 'brother_created' || item.action.startsWith('admin_') || item.action.startsWith('cashier_')) return <UserPlus size={18} />;
   return <Activity size={18} />;
 }
@@ -33,7 +37,7 @@ export default function ActivityPage() {
   });
   return (
     <div className="page activity-page">
-      <div className="page-heading"><div><h1>Activity Logs</h1><p>{user.role === 'cashier' ? 'Your recorded cash entries and actions.' : 'Record of changes made in the family cashbook.'}</p></div>{user.role !== 'cashier' && <MemberSelect value={memberId} onChange={setMemberId} label="Brother" />}</div>
+      <div className="page-heading"><div><h1>Activity Logs</h1><p>{user.role === 'cashier' ? 'Your recorded cash entries and actions.' : 'Record of changes made in the family cashbook.'}</p></div>{user.role !== 'cashier' && <MemberSelect value={memberId} onChange={setMemberId} label="Account" />}</div>
       <section className="panel activity-panel">
         {query.isPending ? <div className="activity-loading">{[1, 2, 3, 4].map((number) => <Skeleton key={number} />)}</div> : query.isError ? <ErrorState error={query.error} retry={query.refetch} /> : !query.data.items.length ? <EmptyState icon={Activity} title="No activity yet" message="New entries and account changes will appear here." /> : (
           <ol className="activity-list">

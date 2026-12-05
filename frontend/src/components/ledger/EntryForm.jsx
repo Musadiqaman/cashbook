@@ -198,7 +198,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
       return;
     }
     if (!form.memberId) {
-      setLocalError(new ApiError('Select the brother whose ledger this entry belongs to.', 400, 'BROTHER_REQUIRED', { memberId: 'Select a brother.' }));
+      setLocalError(new ApiError('Select the account this entry belongs to.', 400, 'BROTHER_REQUIRED', { memberId: 'Select an account.' }));
       return;
     }
     setLocalError(null);
@@ -219,7 +219,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           <input name="title" value={form.title} onChange={change} placeholder={form.type === 'in' ? 'e.g. Payment received' : 'e.g. Office rent'} required minLength={2} maxLength={100} />
         </Field>
         <div className="form-grid entry-extra-fields">
-          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Brother" allowAll={false} required stacked />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
+          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
           <Field label={form.type === 'out' ? 'Expense category' : 'Category'} error={error?.fields?.category}>
             <select name="category" value={form.category} onChange={change} required>
               {categories[form.type].map((category) => <option key={category} value={category}>{category}</option>)}
@@ -236,7 +236,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           <small className="attachment-hint">Add up to four images using your camera or device storage. Images are resized and compressed before saving (maximum 600 KB each). {entry?.imageCount ? (files.length ? 'New images will replace the existing attachments.' : `${entry.imageCount} existing image(s) will be kept.`) : ''}</small>
         </div>
         <div className="entry-form-footer">
-          <span><Users size={15} /> Saved under the selected brother's ledger</span>
+          <span><Users size={15} /> Saved under the selected account's ledger</span>
           <Button variant={form.type === 'out' ? 'coral' : 'primary'} loading={mutation.isPending} disabled={!online}>
             {entry ? <Check size={18} /> : form.type === 'in' ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
             {entry ? 'Save changes' : `Record cash ${form.type}`}
