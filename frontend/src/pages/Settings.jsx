@@ -173,6 +173,7 @@ export default function Settings() {
         </section>
       )}
       <div className="settings-grid">
+        {user.role !== 'cashier' && (
         <section className="panel settings-card">
           <div className="setting-section-heading">
             <span className="setting-icon">
@@ -233,6 +234,8 @@ export default function Settings() {
             </div>
           </form>
         </section>
+        )}
+        {user.role !== 'cashier' && (
         <section className="panel settings-card">
           <div className="setting-section-heading">
             <span className="setting-icon">
@@ -291,6 +294,7 @@ export default function Settings() {
             </div>
           </form>
         </section>
+        )}
         <section className="panel settings-card">
           <div className="setting-section-heading">
             <span className="setting-icon">

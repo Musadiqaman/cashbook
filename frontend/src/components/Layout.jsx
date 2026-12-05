@@ -23,7 +23,9 @@ const links = [
 export function Layout() {
   const { user, logout } = useAuth(), { toggle, resolved } = useTheme(), pwa = usePwa(), online = useOnline(), notify = useToast(), location = useLocation();
   const [leaving, setLeaving] = useState(false);
-  const visibleLinks = user.role === 'cashier' ? links.filter((item) => ['/cash-in', '/cash-out', '/activity'].includes(item.to)) : links;
+  const visibleLinks = user.role === 'cashier'
+    ? links.filter((item) => ['/cash-in', '/cash-out', '/activity', '/settings'].includes(item.to))
+    : links;
   const signOut = async () => {
     setLeaving(true);
     try { await logout(); } catch (error) { notify(error.message, 'error'); }
@@ -56,8 +58,7 @@ export function Layout() {
             {user.role !== 'cashier' && <span className="private-label"><span className="status-dot" /> Shared family ledger</span>}
             {pwa.canInstall && <button className="install-top" onClick={() => pwa.install()}><Download size={16} /><span>Install app</span></button>}
             <button className="icon-button" onClick={toggle} aria-label={`Switch to ${resolved === 'dark' ? 'light' : 'dark'} mode`}>{resolved === 'dark' ? <Sun size={20} /> : <Moon size={20} />}</button>
-            {user.role !== 'cashier' && <NavLink to="/settings" className="avatar top-avatar" aria-label="Account settings">{initials(user.name)}</NavLink>}
-            {user.role === 'cashier' && <span className="avatar top-avatar">{initials(user.name)}</span>}
+            <NavLink to="/settings" className="avatar top-avatar" aria-label="Account settings">{initials(user.name)}</NavLink>
           </div>
         </header>
         {!online && <div className="offline-banner" role="status"><WifiOff size={17} /> You’re offline. Reconnect to load or save cash entries.</div>}

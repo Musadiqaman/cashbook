@@ -32,7 +32,7 @@ export function App() {
         <Route path="transactions" element={<AdminOnly><Transactions /></AdminOnly>} />
         <Route path="activity" element={<Activity />} />
         <Route path="trash" element={<AdminOnly><Trash /></AdminOnly>} />
-        <Route path="settings" element={<AdminOnly><Settings /></AdminOnly>} />
+        <Route path="settings" element={<Settings />} />
       </Route></Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
