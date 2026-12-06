@@ -105,11 +105,11 @@ export async function exportPdf(user, query) {
 
     const tableTop = page === 0 ? 603 : 655;
     content += rect(38, tableTop - 25, 536, 25, '0.07 0.31 0.23');
-    content += pdfText('DATE', 46, tableTop - 17, 8.5, 'F2', '1 1 1');
-    content += pdfText('TYPE', 111, tableTop - 17, 8.5, 'F2', '1 1 1');
-    content += pdfText('DESCRIPTION / CATEGORY', 176, tableTop - 17, 8.5, 'F2', '1 1 1');
-    content += pdfText('ACCOUNT', 388, tableTop - 17, 8.5, 'F2', '1 1 1');
-    content += pdfText('AMOUNT', 510, tableTop - 17, 8.5, 'F2', '1 1 1');
+    content += pdfText('DATE', 46, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('TYPE', 111, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('DESCRIPTION / CATEGORY', 176, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('ACCOUNT', 388, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('AMOUNT', 510, tableTop - 17, 12.5, 'F2', '1 1 1');
 
     let y = tableTop - 43;
     if (!pageRows.length) {
@@ -118,20 +118,20 @@ export async function exportPdf(user, query) {
 
     pageRows.forEach((entry, index) => {
       if (index % 2 === 0) content += rect(38, y - 8, 536, 20, '0.96 0.98 0.97');
-      content += pdfText(entry.occurredOn, 46, y, 8.5, 'F1', '0.25 0.30 0.28');
-      content += pdfText(entry.type === 'in' ? 'Cash in' : 'Cash out', 111, y, 8.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
-      content += pdfText(String(entry.title).slice(0, 34), 176, y, 8.5, 'F2', '0.17 0.23 0.20');
+      content += pdfText(entry.occurredOn, 46, y, 12.5, 'F1', '0.25 0.30 0.28');
+      content += pdfText(entry.type === 'in' ? 'Cash in' : 'Cash out', 111, y, 12.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
+      content += pdfText(String(entry.title).slice(0, 34), 176, y, 12.5, 'F2', '0.17 0.23 0.20');
       const subline = `${entry.category || ''}${entry.imageCount ? ` | ${entry.imageCount} image(s)` : ''}`;
-      content += pdfText(subline.slice(0, 30), 176, y - 10, 7.5, 'F1', '0.48 0.53 0.50');
-      content += pdfText(String(entry.memberName).slice(0, 20), 388, y, 8.5, 'F1', '0.25 0.30 0.28');
+      content += pdfText(subline.slice(0, 30), 176, y - 10, 12.5, 'F1', '0.48 0.53 0.50');
+      content += pdfText(String(entry.memberName).slice(0, 20), 388, y, 12.5, 'F1', '0.25 0.30 0.28');
 
       const amount = `${currencyLabel} ${commaDecimal(entry.amountMinor)}`;
-      content += pdfText(amount, Math.max(475, 565 - amount.length * 4.8), y, 8.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
+      content += pdfText(amount, Math.max(475, 565 - amount.length * 4.8), y, 12.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
       y -= 21;
     });
 
     content += `0.84 0.88 0.85 RG 38 48 m 574 48 l S\n`;
-    content += pdfText('Family Cashbook | Generated report', 38, 32, 8, 'F1', '0.48 0.53 0.50');
+    content += pdfText('Rafiq Songs | Generated report', 38, 32, 8, 'F1', '0.48 0.53 0.50');
     content += pdfText(`${rows.length} transaction(s)`, 500, 32, 8, 'F1', '0.48 0.53 0.50');
     pages.push(content);
   }
