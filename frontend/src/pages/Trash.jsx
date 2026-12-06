@@ -109,7 +109,6 @@ export default function TrashPage() {
                             <strong>{entry.title}</strong>
                             <small>
                               {entry.type === 'in' ? 'Cash in' : 'Cash out'}
-                              {entry.category ? ` · ${entry.category}` : ''}
                               <span className="mobile-date"> · {dateLabel(entry.occurredOn, true)}</span>
                             </small>
                           </div>

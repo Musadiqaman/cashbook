@@ -36,6 +36,8 @@ export async function requireAuth(req, res, next) {
   let user = await User.findById(session.userId).lean();
   if (!user || user.authVersion !== session.authVersion)
     throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.');
+  if (user.isActive === false)
+    throw new AppError(403, 'ACCOUNT_DISABLED', 'This login account has been disabled. Contact your administrator.');
 
   // Existing installations are upgraded on first authenticated use. Only the
   // first legacy account is promoted; other legacy users must be linked by it.

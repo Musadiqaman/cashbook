@@ -3708,14 +3708,12 @@ b {
 /* Account-ledger filters and compact account creation form */
 .dashboard-family-filters .member-select { min-width: 220px; }
 .dashboard-family-filters .member-select select { min-width: 150px; }
-.category-select { min-width: 165px; }
 .account-create-form { grid-template-columns: minmax(220px, 1fr) auto; max-width: 640px; }
 .account-create-form .setting-form-footer { grid-column: auto; }
 .account-create-form .form-error { grid-column: 1 / -1; }
 @media (max-width: 640px) {
   .dashboard-family-filters .member-select,
   .dashboard-family-filters .member-select select,
-  .category-select { width: 100%; min-width: 0; }
   .account-create-form { grid-template-columns: 1fr; }
   .account-create-form .setting-form-footer,
   .account-create-form .form-error { grid-column: auto; }
@@ -4207,3 +4205,53 @@ textarea:focus {
 .transactions-panel .filters-top { position: relative; z-index: 5; }
 
 .date-range-limit-hint { margin-top: -8px; color: var(--coral); }
+
+/* Full-screen attachment preview stays inside Cashbook instead of opening a data URL tab. */
+.image-lightbox {
+  width: min(96vw, 1600px);
+  max-width: 96vw;
+  height: min(94dvh, 1100px);
+  max-height: 94dvh;
+  padding: 54px 18px 18px;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  background: #101214;
+  color: #fff;
+  overflow: hidden;
+}
+.image-lightbox::backdrop { background: #050607e8; backdrop-filter: blur(5px); }
+.image-lightbox > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.image-lightbox-close {
+  position: absolute; top: 12px; right: 12px; z-index: 2; width: 38px; height: 38px;
+  display: grid; place-items: center; border: 1px solid #ffffff35; border-radius: 50%;
+  background: #25292dcc; color: #fff;
+}
+.image-preview-open, .detail-image-trigger {
+  display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; padding: 0;
+  border: 0; background: transparent; cursor: zoom-in;
+}
+.detail-image-trigger { aspect-ratio: 1; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; }
+.detail-image-trigger img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.receipt-action { color: var(--green-text); }
+.sort-select { min-width: 150px; }
+.sort-select select { min-width: 125px; }
+
+/* Overview hierarchy: balance remains the hero; period totals are quieter and more compact. */
+.clean-stats-grid .balance-card { min-height: 170px; }
+.clean-stats-grid .balance-card h2 { font-size: clamp(27px, 2.45vw, 37px); }
+.clean-stats-grid .stat-card:not(.balance-card) { min-height: 150px; padding: 19px 20px 16px; }
+.clean-stats-grid .stat-card:not(.balance-card) .stat-top { margin-bottom: 16px; font-size: 11px; }
+.clean-stats-grid .stat-card:not(.balance-card) h2 { font-size: clamp(18px, 1.65vw, 25px); margin-bottom: 10px; }
+.clean-stats-grid .stat-card:not(.balance-card) .stat-icon { width: 27px; height: 27px; }
+.clean-stats-grid .stat-card:not(.balance-card) .stat-icon svg { width: 17px; height: 17px; }
+@media (max-width: 640px) {
+  .image-lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 54px 10px 10px; }
+  .clean-stats-grid .balance-card { min-height: 145px; }
+  .clean-stats-grid .balance-card h2 { font-size: 27px; }
+  .clean-stats-grid .stat-card:not(.balance-card) { min-height: 112px; padding: 14px 15px 12px; }
+  .clean-stats-grid .stat-card:not(.balance-card) h2 { font-size: 20px; }
+  .sort-select, .sort-select select { width: 100%; min-width: 0; }
+}
+
+.team-row-actions .account-status-button { display: inline-flex; align-items: center; gap: 5px; width: auto; padding: 0 10px; font-size: 10px; font-weight: 600; }
+.team-row-actions .account-status-button:disabled { opacity: .55; cursor: not-allowed; }

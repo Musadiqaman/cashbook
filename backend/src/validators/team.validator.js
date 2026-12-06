@@ -9,6 +9,7 @@ export const createAdminSchema = z.object({
   role: z.enum(['admin', 'cashier']).default('admin'),
 }).strict();
 export const updateAdminSchema = z.object({ name, email, role: z.enum(['admin', 'cashier']), password: password.optional() }).strict();
+export const accountStatusSchema = z.object({ isActive: z.boolean() }).strict();
 export const activityQuerySchema = z.object({
   memberId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

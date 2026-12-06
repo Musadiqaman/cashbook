@@ -9,6 +9,7 @@ const userSchema = new Schema(
     timezone: { type: String, default: 'Asia/Karachi' },
     workspaceId: { type: String },
     role: { type: String, enum: ['super_admin', 'admin', 'cashier'] },
+    isActive: { type: Boolean, default: true },
     authVersion: { type: Number, default: 0 },
   },
   { timestamps: true, autoIndex: false },

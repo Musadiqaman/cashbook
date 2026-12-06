@@ -105,15 +105,17 @@ export async function listEntries(actor, query) {
       if (extra.length || !equal(mac, sign(`cursor:${body}`))) throw new Error();
       const decoded = JSON.parse(Buffer.from(body, 'base64url').toString());
       if (decoded.scope !== scope || !/^\d{4}-\d{2}-\d{2}$/.test(decoded.date) || !/^[a-f\d]{24}$/.test(decoded.id)) throw new Error();
+      const comparison = query.sort === 'desc' ? '$lt' : '$gt';
       filter.$and = [{ $or: [
-        { occurredOn: { $lt: decoded.date } },
-        { occurredOn: decoded.date, _id: { $lt: new mongoose.Types.ObjectId(decoded.id) } },
+        { occurredOn: { [comparison]: decoded.date } },
+        { occurredOn: decoded.date, _id: { [comparison]: new mongoose.Types.ObjectId(decoded.id) } },
       ] }];
     } catch {
       throw new AppError(400, 'INVALID_CURSOR', 'This page link is no longer valid. Reset the filters.');
     }
   }
-  const rows = await Entry.find(filter).select('-images').sort({ occurredOn: -1, _id: -1 }).limit(query.limit + 1).maxTimeMS(5000).lean();
+  const sortDirection = query.sort === 'desc' ? -1 : 1;
+  const rows = await Entry.find(filter).select('-images').sort({ occurredOn: sortDirection, _id: sortDirection }).limit(query.limit + 1).maxTimeMS(5000).lean();
   const hasMore = rows.length > query.limit, items = rows.slice(0, query.limit);
   const names = new Map();
   for (const brother of brothers) {
@@ -134,10 +136,6 @@ export async function listEntries(actor, query) {
 
 export async function listTrash(actor, query) {
   const accounts = selectedBrothers(await workspaceBrothers(actor), query.memberId);
-  const workspaceUsers = await User.find({ workspaceId: actor.workspaceId }).select('_id').lean();
-  const creatorIds = workspaceUsers.map((user) => user._id);
-  if (!creatorIds.length) return { items: [], hasMore: false };
-
   const accountIds = accounts.map((account) => account._id);
   const legacyUserIds = accounts.filter((account) => account.legacyUserId).map((account) => account.legacyUserId);
   const memberClauses = [{ memberId: { $in: accountIds } }];
@@ -145,7 +143,7 @@ export async function listTrash(actor, query) {
     memberClauses.push({ memberId: { $in: legacyUserIds } });
     memberClauses.push({ memberId: { $exists: false }, userId: { $in: legacyUserIds } });
   }
-  const filter = { status: 'trashed', userId: { $in: creatorIds }, $or: memberClauses };
+  const filter = { status: 'trashed', $or: memberClauses };
   if (query.type) filter.type = query.type;
   if (query.category) filter.category = query.category;
   if (query.reference) filter.reference = query.reference;
@@ -222,8 +220,7 @@ function logEntry(actor, action, entry, extra = {}) {
     details: {
       title: entry.title,
       type: entry.type,
-      category: entry.category,
-      amountMinor: entry.amountMinor,
+        amountMinor: entry.amountMinor,
       memberId: String(brotherId),
       memberName: brotherName,
       imageCount: entry.imageCount ?? entry.images?.length ?? 0,
@@ -243,6 +240,8 @@ export async function createEntry(user, input, idempotencyKey) {
     return replay(existing, inputHash, brother);
   }
   await assertEntryWindowOpen(user);
+  const stillActive = await Brother.exists({ _id: brother._id, workspaceId: user.workspaceId, active: true });
+  if (!stillActive) throw new AppError(409, 'ACCOUNT_REMOVED', 'This account is being removed. Refresh and choose another account.');
   const _id = new mongoose.Types.ObjectId(), now = new Date();
   const entry = new Entry({
     ...payload,
@@ -279,14 +278,16 @@ async function existingEntry(actor, id, includeImages = false) {
   if (!includeImages) query.select('-images');
   const entry = await query.lean();
   if (!entry) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
-  const creator = await User.findOne({ _id: entry.userId, workspaceId: actor.workspaceId }).select('_id name').lean();
-  if (!creator) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
-  const brother = await Brother.findOne({
-    workspaceId: actor.workspaceId,
-    $or: [{ _id: entry.memberId || entry.userId }, { legacyUserId: entry.memberId || entry.userId }],
-  }).select('_id name').lean();
-  if (!brother) throw new AppError(404, 'BROTHER_NOT_FOUND', 'The account linked to this entry no longer exists.');
-  return { ...entry, memberId: brother._id, creatorName: creator.name, memberName: brother.name };
+  const memberKey = entry.memberId || entry.userId;
+  const [creator, brother] = await Promise.all([
+    User.findOne({ _id: entry.userId, workspaceId: actor.workspaceId }).select('_id name').lean(),
+    Brother.findOne({
+      workspaceId: actor.workspaceId,
+      $or: [{ _id: memberKey }, { legacyUserId: memberKey }],
+    }).select('_id name').lean(),
+  ]);
+  if (!brother) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
+  return { ...entry, memberId: brother._id, creatorName: creator?.name || null, memberName: brother.name };
 }
 
 function conflict() {
@@ -411,10 +412,14 @@ export async function permanentlyDeleteEntry(actor, id) {
 }
 
 export async function entryImages(actor, id) {
-  const entry = await Entry.findById(id).select('userId images').lean();
+  const entry = await Entry.findById(id).select('memberId userId images').lean();
   if (!entry) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
-  const creator = await User.findOne({ _id: entry.userId, workspaceId: actor.workspaceId }).select('_id').lean();
-  if (!creator) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
+  const memberKey = entry.memberId || entry.userId;
+  const brother = await Brother.findOne({
+    workspaceId: actor.workspaceId,
+    $or: [{ _id: memberKey }, { legacyUserId: memberKey }],
+  }).select('_id').lean();
+  if (!brother) throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
   return { id: String(entry._id), images: (entry.images || []).map((image) => ({ name: image.name, contentType: image.contentType, data: image.data })) };
 }
 

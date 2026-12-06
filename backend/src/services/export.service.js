@@ -1,7 +1,6 @@
 import { Entry, Brother } from '../models/index.js';
 import { filterFor } from './entry.service.js';
 import { AppError } from '../utils/errors.js';
-import { toDecimal } from '../utils/money.js';
 
 const safeText = (value) => String(value ?? '')
   .normalize('NFKD')
@@ -10,10 +9,10 @@ const safeText = (value) => String(value ?? '')
   .replaceAll('\\', '\\\\')
   .replaceAll('(', '\\(')
   .replaceAll(')', '\\)');
-const commaDecimal = (minor) => {
-  const [whole, fraction] = toDecimal(Math.abs(minor)).split('.');
-  return `${minor < 0 ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
-};
+const commaDecimal = (minor) => new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}).format(Math.abs(minor) / 100).replace(/^/, minor < 0 ? '-' : '');
 const pdfText = (text, x, y, size = 9, font = 'F1', color = '0.18 0.23 0.21') =>
   `BT /${font} ${size} Tf ${color} rg 1 0 0 1 ${x} ${y} Tm (${safeText(text)}) Tj ET\n`;
 const rect = (x, y, width, height, color) => `${color} rg ${x} ${y} ${width} ${height} re f\n`;
@@ -55,7 +54,8 @@ async function reportRows(user, query) {
     selected = brothers.filter((brother) => String(brother._id) === query.memberId);
     if (!selected.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
   }
-  const rows = await Entry.find(filterFor(selected, query)).select('-images').sort({ occurredOn: -1, _id: -1 }).limit(10001).maxTimeMS(10000).lean();
+  const sortDirection = query.sort === 'desc' ? -1 : 1;
+  const rows = await Entry.find(filterFor(selected, query)).select('-images').sort({ occurredOn: sortDirection, _id: sortDirection }).limit(10001).maxTimeMS(10000).lean();
   if (rows.length > 10000)
     throw new AppError(422, 'EXPORT_LIMIT', 'This export is over 10,000 entries. Choose a smaller date range.');
   const names = new Map();
@@ -105,9 +105,9 @@ export async function exportPdf(user, query) {
 
     const tableTop = page === 0 ? 603 : 655;
     content += rect(38, tableTop - 25, 536, 25, '0.07 0.31 0.23');
-    content += pdfText('DATE', 46, tableTop - 17, 12.5, 'F2', '1 1 1');
-    content += pdfText('TYPE', 111, tableTop - 17, 12.5, 'F2', '1 1 1');
-    content += pdfText('DESCRIPTION', 176, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('S.NO.', 46, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('TYPE', 100, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('DESCRIPTION', 175, tableTop - 17, 12.5, 'F2', '1 1 1');
     content += pdfText('ACCOUNT', 388, tableTop - 17, 12.5, 'F2', '1 1 1');
     content += pdfText('AMOUNT', 510, tableTop - 17, 12.5, 'F2', '1 1 1');
 
@@ -118,9 +118,10 @@ export async function exportPdf(user, query) {
 
     pageRows.forEach((entry, index) => {
       if (index % 2 === 0) content += rect(38, y - 8, 536, 20, '0.96 0.98 0.97');
-      content += pdfText(entry.occurredOn, 46, y, 12.5, 'F1', '0.25 0.30 0.28');
-      content += pdfText(entry.type === 'in' ? 'Cash in' : 'Cash out', 111, y, 12.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
-      content += pdfText(String(entry.title).slice(0, 34), 176, y, 12.5, 'F2', '0.17 0.23 0.20');
+      const serialNumber = page * perPage + index + 1;
+      content += pdfText(String(serialNumber), 46, y, 12.5, 'F1', '0.25 0.30 0.28');
+      content += pdfText(entry.type === 'in' ? 'Cash in' : 'Cash out', 100, y, 12.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
+      content += pdfText(String(entry.title).slice(0, 34), 175, y, 12.5, 'F2', '0.17 0.23 0.20');
       content += pdfText(String(entry.memberName).slice(0, 20), 388, y, 12.5, 'F1', '0.25 0.30 0.28');
 
       const amount = `${currencyLabel} ${commaDecimal(entry.amountMinor)}`;

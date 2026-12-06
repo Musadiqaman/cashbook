@@ -19,9 +19,13 @@ function actionLabel(item) {
   if (item.action === 'cashier_linked') return 'linked an existing cashier account';
   if (item.action === 'brother_created') return 'added an account to the ledger';
   if (item.action === 'account_updated') return 'renamed a ledger account';
-  if (item.action === 'account_archived') return 'deleted a ledger account';
+  if (item.action === 'account_archived') return 'archived a ledger account';
+  if (item.action === 'account_permanently_deleted') return 'permanently deleted a ledger account';
   if (item.action === 'user_updated') return 'updated a login account';
   if (item.action === 'user_password_reset') return 'reset a login account password';
+  if (item.action === 'user_enabled') return 'enabled a login account';
+  if (item.action === 'user_disabled') return 'disabled a login account';
+  if (item.action === 'user_deleted') return 'permanently deleted a login account';
   return 'made a change';
 }
 function ActionIcon({ item }) {
@@ -30,8 +34,8 @@ function ActionIcon({ item }) {
   if (['entry_deleted', 'entry_trashed', 'entry_permanently_deleted'].includes(item.action)) return <Trash2 size={18} />;
   if (item.action === 'entry_restored') return <RotateCcw size={18} />;
   if (item.action === 'account_updated') return <Pencil size={18} />;
-  if (item.action === 'account_archived') return <Trash2 size={18} />;
-  if (item.action === 'user_updated') return <UserRound size={18} />;
+  if (['account_archived', 'account_permanently_deleted', 'user_deleted'].includes(item.action)) return <Trash2 size={18} />;
+  if (['user_updated', 'user_enabled', 'user_disabled'].includes(item.action)) return <UserRound size={18} />;
   if (item.action === 'user_password_reset') return <KeyRound size={18} />;
   if (item.action === 'brother_created' || item.action.startsWith('admin_') || item.action.startsWith('cashier_')) return <UserPlus size={18} />;
   return <Activity size={18} />;

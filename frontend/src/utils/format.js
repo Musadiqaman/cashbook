@@ -1,5 +1,5 @@
 export const formatMoney = (minor, currency = 'PKR', compact = false) =>
-  new Intl.NumberFormat('en-PK', {
+  new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency,
     currencyDisplay: 'narrowSymbol',
@@ -36,19 +36,6 @@ export const initials = (name) =>
     .map((w) => w[0])
     .join('')
     .toUpperCase();
-export const categories = {
-  in: ['Sales', 'Salary', 'Freelance', 'Investment', 'Refund', 'Gift', 'Other income'],
-  out: [
-    'Supplies',
-    'Rent',
-    'Utilities',
-    'Transport',
-    'Food',
-    'Shopping',
-    'Health',
-    'Other expense',
-  ],
-};
 export const chartColors = [
   '#3a9975',
   '#99c8a5',

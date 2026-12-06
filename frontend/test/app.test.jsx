@@ -85,12 +85,12 @@ describe('cash entry workflows', () => {
     const createCall = api.mock.calls.find(([path]) => path === '/entries');
     expect(createCall[1]).toMatchObject({
       method: 'POST',
-      body: { type: 'in', amount: '125.50', title: 'Client invoice', memberId: 'user1', category: 'Sales', images: [] },
+      body: expect.objectContaining({ type: 'in', amount: '125.50', title: 'Client invoice', memberId: 'user1', occurredOn: expect.any(String), images: [] }),
     });
     expect(createCall[1].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue(''));
   });
-  it('cash out form includes an account selector and expense category', async () => {
+  it('cash out form includes an account selector and an admin entry date, with no category field', async () => {
     api.mockImplementation((path) => Promise.resolve(path === '/team/members' ? { members: [{ id: 'user1', name: 'Ayesha Khan', role: 'admin' }] } : { entry: { ...entry, type: 'out' } }));
     mount(<EntryForm type="out" />);
     const user = userEvent.setup();
@@ -98,13 +98,13 @@ describe('cash entry workflows', () => {
     await user.selectOptions(screen.getByLabelText('Account'), 'user1');
     await user.type(screen.getByLabelText(/Amount/), '42.25');
     await user.type(screen.getByLabelText('Description'), 'Office supplies');
-    expect(screen.getByLabelText('Expense category')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Date')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Entry date')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/category/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Note/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Record cash out/ }));
     await waitFor(() => expect(api.mock.calls.some(([path]) => path === '/entries')).toBe(true));
     const createCall = api.mock.calls.find(([path]) => path === '/entries');
-    expect(createCall[1].body).toMatchObject({ type: 'out', amount: '42.25', title: 'Office supplies', memberId: 'user1', category: 'Expenses', images: [] });
+    expect(createCall[1].body).toMatchObject({ type: 'out', amount: '42.25', title: 'Office supplies', memberId: 'user1', occurredOn: expect.any(String), images: [] });
   });
   it('rejects invalid precision before sending a request', async () => {
     api.mockResolvedValue({ members: [{ id: 'user1', name: 'Ayesha Khan' }] });

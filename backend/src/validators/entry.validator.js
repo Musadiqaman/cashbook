@@ -20,6 +20,7 @@ const fields = {
   title: z.string().trim().min(2, 'Add a short description.').max(100),
   category: z.string().trim().max(40).optional(),
   memberId: z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid account.').optional(),
+  occurredOn: date.optional(),
   images: z.array(imageSchema).max(4, 'You can attach up to four images.').optional(),
 };
 const imageLimit = (value) => !value.images || value.images.reduce((sum, image) => sum + image.data.length, 0) <= 3200000;
@@ -29,6 +30,7 @@ export const keySchema = z.string().uuid('A valid Idempotency-Key UUID is requir
 export const idSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid entry ID.');
 export const querySchema = z.object({
   type: z.enum(['in', 'out']).optional(),
+  sort: z.enum(['asc', 'desc']).default('asc'),
   memberId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid member.').optional(),
   from: date.optional(),
   to: date.optional(),
@@ -60,14 +62,20 @@ export const rangeSchema = z.object({
 export function entryInput(schema, body, user) {
   const data = parse(schema, body);
   const amountMinor = toMinor(data.amount);
-  const { amount, version, ...rest } = data;
+  const { amount, version, occurredOn, ...rest } = data;
   const category = data.category || (version ? undefined : categories[data.type][0]);
   if (category && !categories[data.type].includes(category))
     throw new AppError(400, 'INVALID_CATEGORY', 'Choose a valid category for this entry.', { category: 'Choose a valid category.' });
+  if (occurredOn && user.role === 'cashier')
+    throw new AppError(403, 'DATE_ENTRY_FORBIDDEN', 'Cashier accounts cannot choose an entry date.');
+  if (occurredOn && occurredOn > today(user.timezone))
+    throw new AppError(400, 'FUTURE_ENTRY_DATE', 'Entry date cannot be in the future.', { occurredOn: 'Choose today or an earlier date.' });
   return {
     ...rest,
     ...(category ? { category } : {}),
     amountMinor,
-    ...(version ? { version } : { images: data.images || [], note: '', occurredOn: today(user.timezone) }),
+    ...(version
+      ? { version, ...(occurredOn ? { occurredOn } : {}) }
+      : { images: data.images || [], note: '', occurredOn: occurredOn || today(user.timezone) }),
   };
 }

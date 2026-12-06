@@ -10,14 +10,13 @@ import { useToast } from '../components/Toast.jsx';
 import { EntryTable } from '../components/ledger/EntryTable.jsx';
 import { MemberSelect } from '../components/MemberSelect.jsx';
 import { DateRangeFilter } from '../components/DateRangeFilter.jsx';
-const empty = { type: '', memberId: '', category: '', from: '', to: '' };
-const categoryOptions = ['Sales', 'Salary', 'Freelance', 'Investment', 'Refund', 'Gift', 'Other income', 'Expenses', 'Shop expenses', 'Supplies', 'Rent', 'Utilities', 'Transport', 'Food', 'Shopping', 'Health', 'Other expense'];
+const empty = { type: '', memberId: '', from: '', to: '', sort: 'asc' };
 export default function Transactions() {
   const { user } = useAuth(),
     notify = useToast(),
     [params] = useSearchParams();
   const initialDay = today(user.timezone);
-  const [filters, setFilters] = useState({ ...empty, from: initialDay, to: initialDay, type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '', memberId: params.get('memberId') || '', category: params.get('category') || '' });
+  const [filters, setFilters] = useState({ ...empty, from: initialDay, to: initialDay, type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '', memberId: params.get('memberId') || '' });
   const [dateRange, setDateRange] = useState({ period: 'today', from: initialDay, to: initialDay });
   const [stack, setStack] = useState(['']);
   const [size, setSize] = useState(20);
@@ -33,7 +32,7 @@ export default function Transactions() {
   };
   const reset = () => {
     const day = today(user.timezone);
-    setFilters({ ...empty, from: day, to: day });
+    setFilters({ ...empty, from: day, to: day, sort: 'asc' });
     setDateRange({ period: 'today', from: day, to: day });
     setStack(['']);
   };
@@ -70,7 +69,7 @@ export default function Transactions() {
           </div>
           <div className="filter-actions transaction-filter-actions">
             <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Account" includeArchived />
-            <label className="member-select category-select"><span>Category</span><select value={filters.category} onChange={(event) => change('category', event.target.value)}><option value="">All categories</option>{categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label className="member-select sort-select"><span>Order</span><select value={filters.sort} onChange={(event) => change('sort', event.target.value)}><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label>
             <DateRangeFilter value={dateRange} onChange={changeDateRange} timezone={user.timezone} />
             <Button variant="ghost" className="transaction-reset-button" onClick={reset}><RotateCcw size={16} /> Reset filters</Button>
           </div>

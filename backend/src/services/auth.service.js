@@ -13,6 +13,7 @@ export function publicUser(user) {
     timezone: user.timezone,
     createdAt: user.createdAt,
     role: user.role || 'admin',
+    isActive: user.isActive !== false,
     workspaceId: user.workspaceId || 'family',
   };
 }
@@ -72,6 +73,8 @@ export async function login(data) {
   const valid = await verifyPassword(data.password, user?.passwordHash);
   if (!user || !valid)
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+  if (user.isActive === false)
+    throw new AppError(403, 'ACCOUNT_DISABLED', 'This login account has been disabled. Contact your administrator.');
 
   // Safe one-time migration: the first legacy account to sign in becomes the
   // Super Admin. Other legacy accounts can then be linked by that admin.
@@ -104,7 +107,7 @@ export async function login(data) {
 
 export async function listMembers(workspaceId) {
   const users = await User.find({ workspaceId })
-    .select('name email role currency createdAt')
+    .select('name email role currency createdAt isActive')
     .sort({ createdAt: 1, _id: 1 })
     .lean();
   return users.map((member) => ({
@@ -112,6 +115,7 @@ export async function listMembers(workspaceId) {
     name: member.name,
     email: member.email,
     role: member.role || 'admin',
+    isActive: member.isActive !== false,
     currency: member.currency,
     createdAt: member.createdAt,
   }));
@@ -128,7 +132,7 @@ export async function createAdmin(actor, data) {
       throw new AppError(409, 'CURRENCY_MISMATCH', `This account uses ${existing.currency}. All family accounts must use ${actor.currency}.`);
     member = await User.findOneAndUpdate(
       { _id: existing._id, $or: [{ workspaceId: { $exists: false } }, { workspaceId: null }] },
-      { $set: { workspaceId: actor.workspaceId, role: data.role || 'admin' } },
+      { $set: { workspaceId: actor.workspaceId, role: data.role || 'admin', isActive: true } },
       { returnDocument: 'after', runValidators: true },
     );
     if (!member)
@@ -219,6 +223,71 @@ export async function updateTeamMember(actor, memberId, data) {
     details: { email: updated.email, role: updated.role, passwordReset: passwordChanged },
   });
   return publicUser(updated);
+}
+
+export async function setTeamMemberStatus(actor, memberId, isActive) {
+  if (!mongoose.Types.ObjectId.isValid(memberId))
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found.');
+  const member = await User.findOne({
+    _id: memberId,
+    workspaceId: actor.workspaceId,
+    role: { $in: ['admin', 'cashier'] },
+  }).lean();
+  if (!member)
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found or cannot be changed.');
+  if (actor.role === 'admin' && member.role !== 'cashier')
+    throw new AppError(403, 'FORBIDDEN', 'Admins can only enable or disable Cashier accounts.');
+  if ((member.isActive !== false) === isActive)
+    return publicUser(member);
+
+  const statusFilter = { _id: member._id, workspaceId: actor.workspaceId };
+  if (member.authVersion === undefined) statusFilter.$or = [{ authVersion: { $exists: false } }, { authVersion: 0 }];
+  else statusFilter.authVersion = member.authVersion;
+  const updated = await User.findOneAndUpdate(
+    statusFilter,
+    { $set: { isActive }, $inc: { authVersion: 1 } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!updated) throw new AppError(409, 'ACCOUNT_CHANGED', 'This login account changed. Refresh and try again.');
+  await Session.deleteMany({ userId: member._id }).catch(() =>
+    logger.warn('Old team member sessions will be rejected by auth version'),
+  );
+  await ActivityLog.create({
+    workspaceId: actor.workspaceId,
+    actorId: actor._id,
+    actorName: actor.name,
+    targetUserId: updated._id,
+    targetUserName: updated.name,
+    action: isActive ? 'user_enabled' : 'user_disabled',
+    details: { email: updated.email, role: updated.role },
+  });
+  return publicUser(updated);
+}
+
+export async function deleteTeamMember(actor, memberId) {
+  if (!mongoose.Types.ObjectId.isValid(memberId))
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found.');
+  const member = await User.findOne({
+    _id: memberId,
+    workspaceId: actor.workspaceId,
+    role: { $in: ['admin', 'cashier'] },
+  }).lean();
+  if (!member)
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found or cannot be deleted.');
+  await User.deleteOne({ _id: member._id, workspaceId: actor.workspaceId });
+  await Session.deleteMany({ userId: member._id }).catch(() =>
+    logger.warn('Deleted team member sessions cleanup deferred'),
+  );
+  await ActivityLog.create({
+    workspaceId: actor.workspaceId,
+    actorId: actor._id,
+    actorName: actor.name,
+    targetUserId: member._id,
+    targetUserName: member.name,
+    action: 'user_deleted',
+    details: { email: member.email, role: member.role, ledgerEntriesPreserved: true },
+  });
+  return { id: String(member._id), deleted: true, ledgerEntriesPreserved: true };
 }
 
 export async function changePassword(userId, data) {

@@ -157,6 +157,35 @@ test('entry creation uses server date and requires a saved brother', async () =>
   assert.equal(invalid.status, 400);
 });
 
+test('Admins can record backdated entries while Cashiers cannot choose a date', async () => {
+  const past = '2026-12-01';
+  const backdated = await create(adminOne, input({ title: 'Missed previous entry', occurredOn: past }));
+  assert.equal(backdated.status, 201, backdated.text);
+  assert.equal(backdated.body.entry.occurredOn, past);
+
+  const cashierDate = await create(cashier, input({ title: 'Cashier date attempt', occurredOn: past }));
+  assert.equal(cashierDate.status, 403);
+  assert.equal(cashierDate.body.error.code, 'DATE_ENTRY_FORBIDDEN');
+
+  const futureDate = await create(owner, input({ title: 'Future entry attempt', occurredOn: '9999-01-01' }));
+  assert.equal(futureDate.status, 400);
+  assert.equal(futureDate.body.error.code, 'FUTURE_ENTRY_DATE');
+});
+
+test('entry list supports oldest-first and newest-first ordering', async () => {
+  const first = await create(owner, input({ title: 'First created' }));
+  const second = await create(adminOne, input({ title: 'Second created' }));
+  const oldestFirst = await call(owner, 'get', '/api/entries?sort=asc');
+  assert.equal(oldestFirst.status, 200, oldestFirst.text);
+  assert.equal(oldestFirst.body.items[0].id, first.body.entry.id);
+  assert.equal(oldestFirst.body.items.at(-1).id, second.body.entry.id);
+
+  const newestFirst = await call(owner, 'get', '/api/entries?sort=desc');
+  assert.equal(newestFirst.status, 200, newestFirst.text);
+  assert.equal(newestFirst.body.items[0].id, second.body.entry.id);
+  assert.equal(newestFirst.body.items.at(-1).id, first.body.entry.id);
+});
+
 test('shop expenses can be filtered independently', async () => {
   await create(owner, input({ type: 'out', amount: '80', title: 'Shop stock', category: 'Shop expenses', memberId: brothers[0].id }));
   await create(owner, input({ type: 'out', amount: '20', title: 'Fuel', category: 'Transport', memberId: brothers[0].id }));
@@ -291,12 +320,18 @@ test('entry images are stored separately from transaction lists and can be viewe
   assert.equal(images.body.images[0].data, 'data:image/jpeg;base64,/9j/2Q==');
 });
 
-test('transaction export returns a PDF report', async () => {
-  await create(owner, input({ title: 'PDF report entry' }));
+test('transaction export numbers every row from one and omits the table date column', async () => {
+  await create(owner, input({ title: 'First PDF entry' }));
+  await create(adminOne, input({ title: 'Second PDF entry' }));
   const response = await call(owner, 'get', '/api/export');
   assert.equal(response.status, 200);
   assert.match(response.headers['content-type'], /application\/pdf/);
-  assert.ok(response.body.toString('latin1').startsWith('%PDF-1.4'));
+  const pdf = response.body.toString('latin1');
+  assert.ok(pdf.startsWith('%PDF-1.4'));
+  assert.ok(pdf.includes('(S.NO.) Tj'));
+  assert.ok(pdf.includes('(1) Tj'));
+  assert.ok(pdf.includes('(2) Tj'));
+  assert.equal(pdf.includes('(DATE) Tj'), false);
 });
 
 test('workspace entry hours block new entries server-side', async () => {
@@ -350,25 +385,65 @@ test('overview balance follows the selected date range and All Time includes lif
   assert.equal(allTimeOverview.body.seriesGranularity, 'month');
 });
 
-test('ledger accounts can be renamed and archived without hiding their historic entries', async () => {
+test('ledger account deletion permanently removes its linked historic entries', async () => {
   const member = await addBrother(owner, 'Temporary Ledger');
-  const created = await create(adminOne, input({ memberId: member.id, title: 'Historic ledger entry' }));
+  const created = await create(adminOne, input({ memberId: member.id, title: 'Linked ledger entry' }));
   assert.equal(created.status, 201, created.text);
 
   const renamed = await call(owner, 'patch', `/api/team/members/${member.id}`, { name: 'Renamed Ledger' });
   assert.equal(renamed.status, 200, renamed.text);
   assert.equal(renamed.body.member.name, 'Renamed Ledger');
 
-  const archived = await call(owner, 'delete', `/api/team/members/${member.id}`);
-  assert.equal(archived.status, 200, archived.text);
-  assert.equal(archived.body.archived, true);
+  const deleted = await call(owner, 'delete', `/api/team/members/${member.id}`);
+  assert.equal(deleted.status, 200, deleted.text);
+  assert.equal(deleted.body.deleted, true);
+  assert.equal(deleted.body.deletedEntries, 1);
+  assert.equal(await models.Brother.findById(member.id), null);
+  assert.equal(await models.Entry.findById(created.body.entry.id), null);
+  assert.equal((await call(owner, 'get', '/api/team/members')).body.members.some((item) => item.id === member.id), false);
+  const logs = await call(owner, 'get', '/api/team/activity');
+  assert.equal(logs.body.items.some((item) => item.action === 'account_permanently_deleted'), true);
+});
 
-  const members = await call(owner, 'get', '/api/team/members');
-  assert.equal(members.body.members.find((item) => item.id === member.id).active, false);
-  const entries = await call(owner, 'get', '/api/entries');
-  assert.equal(entries.body.items.some((item) => item.id === created.body.entry.id && item.memberName === 'Renamed Ledger'), true);
-  const overview = await call(owner, 'get', '/api/dashboard?allTime=true');
-  assert.equal(overview.body.members.some((item) => item.id === member.id && item.active === false), true);
+test('Admins can disable Cashier accounts; disabled users cannot sign in or use active sessions', async () => {
+  const disabled = await call(adminOne, 'patch', `/api/team/accounts/${cashier.user.id}/status`, { isActive: false });
+  assert.equal(disabled.status, 200, disabled.text);
+  assert.equal(disabled.body.account.isActive, false);
+  assert.equal((await call(cashier, 'get', '/api/auth/me')).status, 401);
+
+  const disabledLogin = await call(null, 'post', '/api/auth/login', { email: 'cashier@example.com', password });
+  assert.equal(disabledLogin.status, 403);
+  assert.equal(disabledLogin.body.error.code, 'ACCOUNT_DISABLED');
+
+  const forbidden = await call(adminOne, 'patch', `/api/team/accounts/${adminTwo.user.id}/status`, { isActive: false });
+  assert.equal(forbidden.status, 403);
+
+  const enabled = await call(adminOne, 'patch', `/api/team/accounts/${cashier.user.id}/status`, { isActive: true });
+  assert.equal(enabled.status, 200, enabled.text);
+  assert.equal(enabled.body.account.isActive, true);
+  cashier = actor(await call(null, 'post', '/api/auth/login', { email: 'cashier@example.com', password }));
+});
+
+test('Super Admin can permanently delete a login while preserving its ledger entries and receipts', async () => {
+  const created = await call(owner, 'post', '/api/team/accounts', {
+    name: 'Delete Me', email: 'delete-me@example.com', password, role: 'admin',
+  });
+  assert.equal(created.status, 201, created.text);
+  const login = actor(await call(null, 'post', '/api/auth/login', { email: 'delete-me@example.com', password }));
+  const entry = await create(login, input({ title: 'Preserved entry', images: [{ name: 'receipt.jpg', contentType: 'image/jpeg', data: 'data:image/jpeg;base64,/9j/2Q==' }] }));
+  assert.equal(entry.status, 201, entry.text);
+
+  const deleted = await call(owner, 'delete', `/api/team/accounts/${created.body.account.id}`);
+  assert.equal(deleted.status, 200, deleted.text);
+  assert.equal(deleted.body.deleted, true);
+  assert.equal(await models.User.findById(created.body.account.id), null);
+  assert.equal((await call(login, 'get', '/api/auth/me')).status, 401);
+
+  const list = await call(adminOne, 'get', '/api/entries');
+  assert.equal(list.body.items.some((item) => item.id === entry.body.entry.id), true);
+  const images = await call(owner, 'get', `/api/entries/${entry.body.entry.id}/images`);
+  assert.equal(images.status, 200, images.text);
+  assert.equal(images.body.images[0].name, 'receipt.jpg');
 });
 
 test('Super Admin can edit Admin and Cashier logins and reset their password', async () => {

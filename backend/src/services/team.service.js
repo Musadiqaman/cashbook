@@ -1,4 +1,4 @@
-import { Brother, ActivityLog } from '../models/index.js';
+import { Brother, Entry, AuditEvent, ActivityLog } from '../models/index.js';
 import { AppError } from '../utils/errors.js';
 
 const normalize = (name) => name.trim().normalize('NFKC').replace(/\s+/g, ' ').toLocaleLowerCase('en');
@@ -66,22 +66,34 @@ export async function updateBrother(actor, id, input) {
   return { id: String(brother._id), name: brother.name, active: brother.active, updatedAt: brother.updatedAt };
 }
 
-export async function archiveBrother(actor, id) {
+export async function deleteBrother(actor, id) {
   if (!/^[a-f\d]{24}$/i.test(String(id)))
     throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found.');
-  const brother = await Brother.findOneAndUpdate(
-    { _id: id, workspaceId: actor.workspaceId, active: true },
-    { $set: { active: false } },
-    { returnDocument: 'after', runValidators: true },
-  );
-  if (!brother) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found or is already archived.');
+  const brother = await Brother.findOne({ _id: id, workspaceId: actor.workspaceId });
+  if (!brother) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found.');
+  // Prevent any new entry from selecting this account while its data is being removed.
+  await Brother.updateOne({ _id: brother._id, workspaceId: actor.workspaceId }, { $set: { active: false } });
+
+  const memberKeyClauses = [{ memberId: brother._id }];
+  if (brother.legacyUserId) {
+    memberKeyClauses.push({ memberId: brother.legacyUserId });
+    memberKeyClauses.push({ memberId: { $exists: false }, userId: brother.legacyUserId });
+  }
+  const linkedFilter = { $or: memberKeyClauses };
+  const linkedEntries = await Entry.find(linkedFilter).select('_id').lean();
+  const entryIds = linkedEntries.map((entry) => entry._id);
+  if (entryIds.length) await AuditEvent.deleteMany({ entryId: { $in: entryIds } });
+  await Entry.deleteMany(linkedFilter);
+  await Brother.deleteOne({ _id: brother._id, workspaceId: actor.workspaceId });
+  // A final pass catches an entry whose request started just before the account was locked.
+  await Entry.deleteMany(linkedFilter);
   await ActivityLog.create({
     workspaceId: actor.workspaceId,
     actorId: actor._id,
     actorName: actor.name,
     targetUserName: brother.name,
-    action: 'account_archived',
-    details: { memberId: String(brother._id), memberName: brother.name },
+    action: 'account_permanently_deleted',
+    details: { memberId: String(brother._id), memberName: brother.name, deletedEntries: entryIds.length },
   });
-  return { id: String(brother._id), archived: true };
+  return { id: String(brother._id), deleted: true, deletedEntries: entryIds.length };
 }

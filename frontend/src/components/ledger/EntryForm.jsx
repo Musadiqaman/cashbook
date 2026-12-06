@@ -3,16 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ArrowDownLeft, ArrowUpRight, Users, ImagePlus, X, Camera } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
-import { amountString } from '../../utils/format.js';
+import { amountString, today } from '../../utils/format.js';
 import { Button, Field, FormError } from '../UI.jsx';
 import { useToast } from '../Toast.jsx';
 import { useOnline } from '../../hooks/useOnline.js';
 import { MemberSelect } from '../MemberSelect.jsx';
-
-const categories = {
-  in: ['Sales', 'Salary', 'Freelance', 'Investment', 'Refund', 'Gift', 'Other income'],
-  out: ['Expenses', 'Shop expenses', 'Supplies', 'Rent', 'Utilities', 'Transport', 'Food', 'Shopping', 'Health', 'Other expense'],
-};
+import { ImageViewer } from '../ImageViewer.jsx';
 
 function fileToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -51,10 +47,11 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
     type: entry?.type || type,
     amount: entry ? amountString(entry.amountMinor) : '',
     title: entry?.title || '',
-    category: entry?.category || categories[entry?.type || type][0],
     memberId: entry?.memberId || '',
+    ...(user.role !== 'cashier' ? { occurredOn: entry?.occurredOn || today(user.timezone) } : {}),
   }));
   const [files, setFiles] = useState([]);
+  const [previewImage, setPreviewImage] = useState(null);
   const filesRef = useRef(files);
   const [localError, setLocalError] = useState(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -88,7 +85,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
       client.invalidateQueries({ queryKey: ['activity'] });
       notify(entry ? 'Entry updated.' : `Cash ${form.type} recorded.`);
       if (!entry) {
-        setForm({ type, amount: '', title: '', category: categories[type][0], memberId: '' });
+        setForm({ type, amount: '', title: '', memberId: '', ...(user.role !== 'cashier' ? { occurredOn: today(user.timezone) } : {}) });
         files.forEach((item) => URL.revokeObjectURL(item.preview));
         setFiles([]);
         key.current = crypto.randomUUID();
@@ -99,7 +96,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
   });
   const change = (event) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value, ...(name === 'type' ? { category: categories[value][0] } : {}) }));
+    setForm((current) => ({ ...current, [name]: value }));
     key.current = crypto.randomUUID();
     setLocalError(null);
     mutation.reset();
@@ -220,11 +217,9 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
         </Field>
         <div className="form-grid entry-extra-fields">
           <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked includeArchived={Boolean(entry)} />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
-          <Field label={form.type === 'out' ? 'Expense category' : 'Category'} error={error?.fields?.category}>
-            <select name="category" value={form.category} onChange={change} required>
-              {categories[form.type].map((category) => <option key={category} value={category}>{category}</option>)}
-            </select>
-          </Field>
+          {user.role !== 'cashier' && <Field label="Entry date" error={error?.fields?.occurredOn}>
+            <input type="date" name="occurredOn" min="2000-01-01" max={today(user.timezone)} value={form.occurredOn} onChange={change} required />
+          </Field>}
         </div>
         <div className="attachment-field">
           <div className="attachment-label"><span><ImagePlus size={17} /> Attach images</span><small>{files.length}/4 images</small></div>
@@ -232,7 +227,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
             <label className="image-upload-button"><ImagePlus size={17} /> Upload images<input type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple onChange={addFiles} disabled={files.length >= 4} /></label>
             <button type="button" className="image-upload-button image-camera-trigger" onClick={openCamera} disabled={files.length >= 4}><Camera size={17} /> Take photo</button>
           </div>
-          {files.length > 0 && <div className="image-preview-grid">{files.map((item, index) => <div className="image-preview" key={`${item.file.name}-${index}`}><img src={item.preview} alt={`Attachment ${index + 1}`} /><button type="button" onClick={() => removeFile(index)} aria-label="Remove image"><X size={15} /></button></div>)}</div>}
+          {files.length > 0 && <div className="image-preview-grid">{files.map((item, index) => <div className="image-preview" key={`${item.file.name}-${index}`}><button type="button" className="image-preview-open" onClick={() => setPreviewImage(item.preview)} aria-label={`View attachment ${index + 1} full screen`}><img src={item.preview} alt={`Attachment ${index + 1}`} /></button><button type="button" onClick={() => removeFile(index)} aria-label="Remove image"><X size={15} /></button></div>)}</div>}
           <small className="attachment-hint">Add up to four images using your camera or device storage. Images are resized and compressed before saving (maximum 600 KB each). {entry?.imageCount ? (files.length ? 'New images will replace the existing attachments.' : `${entry.imageCount} existing image(s) will be kept.`) : ''}</small>
         </div>
         <div className="entry-form-footer">
@@ -243,6 +238,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           </Button>
         </div>
       </fieldset>
+      <ImageViewer src={previewImage} alt="Cash entry attachment" onClose={() => setPreviewImage(null)} />
       {cameraOpen && <div className="camera-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCamera(); }}>
         <section className="camera-dialog" role="dialog" aria-modal="true" aria-labelledby="camera-dialog-title">
           <div className="camera-dialog-header">
