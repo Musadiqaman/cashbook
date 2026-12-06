@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ArrowDownLeft, ArrowUpRight, Users, ImagePlus, X, Camera } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
@@ -52,6 +52,11 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
   }));
   const [files, setFiles] = useState([]);
   const [previewImage, setPreviewImage] = useState(null);
+  const existingImagesQuery = useQuery({
+    queryKey: ['entry-images', entry?.id],
+    queryFn: ({ signal }) => api(`/entries/${entry.id}/images`, { signal }),
+    enabled: Boolean(entry?.id && entry.imageCount > 0),
+  });
   const filesRef = useRef(files);
   const [localError, setLocalError] = useState(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -83,6 +88,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
       client.invalidateQueries({ queryKey: ['entries'] });
       client.invalidateQueries({ queryKey: ['dashboard'] });
       client.invalidateQueries({ queryKey: ['activity'] });
+      if (entry?.id) client.invalidateQueries({ queryKey: ['entry-images', entry.id] });
       notify(entry ? 'Entry updated.' : `Cash ${form.type} recorded.`);
       if (!entry) {
         setForm({ type, amount: '', title: '', memberId: '', ...(user.role !== 'cashier' ? { occurredOn: today(user.timezone) } : {}) });
@@ -216,7 +222,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           <input name="title" value={form.title} onChange={change} placeholder={form.type === 'in' ? 'e.g. Payment received' : 'e.g. Office rent'} required minLength={2} maxLength={100} />
         </Field>
         <div className="form-grid entry-extra-fields">
-          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked includeArchived={Boolean(entry)} />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
+          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked includeArchived={Boolean(entry)} includeDeleted={Boolean(entry)} />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
           {user.role !== 'cashier' && <Field label="Entry date" error={error?.fields?.occurredOn}>
             <input type="date" name="occurredOn" min="2000-01-01" max={today(user.timezone)} value={form.occurredOn} onChange={change} required />
           </Field>}
@@ -227,7 +233,15 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
             <label className="image-upload-button"><ImagePlus size={17} /> Upload images<input type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple onChange={addFiles} disabled={files.length >= 4} /></label>
             <button type="button" className="image-upload-button image-camera-trigger" onClick={openCamera} disabled={files.length >= 4}><Camera size={17} /> Take photo</button>
           </div>
-          {files.length > 0 && <div className="image-preview-grid">{files.map((item, index) => <div className="image-preview" key={`${item.file.name}-${index}`}><button type="button" className="image-preview-open" onClick={() => setPreviewImage(item.preview)} aria-label={`View attachment ${index + 1} full screen`}><img src={item.preview} alt={`Attachment ${index + 1}`} /></button><button type="button" onClick={() => removeFile(index)} aria-label="Remove image"><X size={15} /></button></div>)}</div>}
+          {files.length > 0
+            ? <div className="image-preview-grid">{files.map((item, index) => <div className="image-preview" key={`${item.file.name}-${index}`}><button type="button" className="image-preview-open" onClick={() => setPreviewImage(item.preview)} aria-label={`View attachment ${index + 1} full screen`}><img src={item.preview} alt={`Attachment ${index + 1}`} /></button><button type="button" onClick={() => removeFile(index)} aria-label="Remove image"><X size={15} /></button></div>)}</div>
+            : entry?.imageCount > 0
+              ? existingImagesQuery.isPending
+                ? <small className="muted">Loading existing images…</small>
+                : existingImagesQuery.isError
+                  ? <small className="field-error">{existingImagesQuery.error.message}</small>
+                  : <div className="image-preview-grid">{(existingImagesQuery.data?.images || []).map((image, index) => <div className="image-preview" key={`${image.name}-${index}`}><button type="button" className="image-preview-open" onClick={() => setPreviewImage(image.data)} aria-label={`View existing attachment ${index + 1} full screen`}><img src={image.data} alt={image.name || `Existing attachment ${index + 1}`} /></button></div>)}</div>
+              : null}
           <small className="attachment-hint">Add up to four images using your camera or device storage. Images are resized and compressed before saving (maximum 600 KB each). {entry?.imageCount ? (files.length ? 'New images will replace the existing attachments.' : `${entry.imageCount} existing image(s) will be kept.`) : ''}</small>
         </div>
         <div className="entry-form-footer">

@@ -92,15 +92,16 @@ export async function exportPdf(user, query) {
     content += pdfText(rangeLabel, 38, 681, 9, 'F1', '0.40 0.46 0.43');
 
     if (page === 0) {
-      content += rect(38, 625, 168, 40, '0.91 0.96 0.93');
-      content += rect(222, 625, 168, 40, '0.98 0.93 0.90');
-      content += rect(406, 625, 168, 40, '0.94 0.95 0.94');
-      content += pdfText('TOTAL CASH IN', 50, 649, 8, 'F2', '0.25 0.43 0.34');
-      content += pdfText(`${currencyLabel} ${commaDecimal(totalIn)}`, 50, 633, 13, 'F2', '0.10 0.42 0.29');
-      content += pdfText('TOTAL CASH OUT', 234, 649, 8, 'F2', '0.54 0.34 0.27');
-      content += pdfText(`${currencyLabel} ${commaDecimal(totalOut)}`, 234, 633, 13, 'F2', '0.64 0.34 0.24');
-      content += pdfText('NET BALANCE', 418, 649, 8, 'F2', '0.35 0.39 0.37');
-      content += pdfText(`${currencyLabel} ${commaDecimal(totalIn - totalOut)}`, 418, 633, 13, 'F2', '0.15 0.22 0.19');
+      // Show the balance first, followed by the cash-in and cash-out totals.
+      content += rect(38, 625, 168, 40, '0.94 0.95 0.94');
+      content += rect(222, 625, 168, 40, '0.91 0.96 0.93');
+      content += rect(406, 625, 168, 40, '0.98 0.93 0.90');
+      content += pdfText('BALANCE', 50, 649, 8, 'F2', '0.35 0.39 0.37');
+      content += pdfText(`${currencyLabel} ${commaDecimal(totalIn - totalOut)}`, 50, 633, 13, 'F2', '0.15 0.22 0.19');
+      content += pdfText('CASH IN', 234, 649, 8, 'F2', '0.25 0.43 0.34');
+      content += pdfText(`${currencyLabel} ${commaDecimal(totalIn)}`, 234, 633, 13, 'F2', '0.10 0.42 0.29');
+      content += pdfText('CASH OUT', 418, 649, 8, 'F2', '0.54 0.34 0.27');
+      content += pdfText(`${currencyLabel} ${commaDecimal(totalOut)}`, 418, 633, 13, 'F2', '0.64 0.34 0.24');
     }
 
     const tableTop = page === 0 ? 603 : 655;

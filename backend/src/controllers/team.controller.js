@@ -4,7 +4,12 @@ import * as activity from '../services/activity.service.js';
 import { parse } from '../utils/errors.js';
 import { createAdminSchema, createBrotherSchema, updateBrotherSchema, updateAdminSchema, accountStatusSchema, activityQuerySchema } from '../validators/team.validator.js';
 export const members = async (req, res) =>
-  res.json({ members: await team.listBrothers(req.user.workspaceId) });
+  res.json({
+    members: await team.listBrothers(
+      req.user.workspaceId,
+      req.query.includeDeleted === 'true' && req.user.role !== 'cashier',
+    ),
+  });
 export const createBrother = async (req, res) =>
   res.status(201).json({ member: await team.createBrother(req.user, parse(createBrotherSchema, req.body)) });
 export const updateBrother = async (req, res) =>

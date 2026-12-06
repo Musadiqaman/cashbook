@@ -52,16 +52,7 @@ export default function Dashboard() {
   });
   return (
     <div className="page dashboard dashboard-clean">
-      <div className="page-heading">
-        <div>
-          <h1>Overview</h1>
-          <p>Family cash balance at a glance.</p>
-        </div>
-        <div className="heading-actions">
-          <Link to="/cash-out" className="button secondary"><ArrowUpRight size={18} /> Cash out</Link>
-          <Link to="/cash-in" className="button primary"><ArrowDownLeft size={18} /> Cash in</Link>
-        </div>
-      </div>
+     
       <div className="dashboard-filter-row dashboard-family-filters">
         <MemberSelect value={memberId} onChange={setMemberId} label="Account" includeArchived />
         <DateRangeFilter value={dateRange} onChange={setDateRange} timezone={user.timezone} maxDays={366} />
@@ -74,12 +65,12 @@ export default function Dashboard() {
             <div className="balance-bottom"><span><span className="balance-dot" /> {memberId ? 'Selected account · selected period' : 'Family · selected period'}</span></div>
             <div className="balance-orbit" />
           </article>
-          <article className="stat-card">
+          <article className="stat-card cash-in-card">
             <div className="stat-top"><span>Cash in</span><span className="stat-icon in"><ArrowDownLeft size={20} /></span></div>
             {query.data ? <h2>{formatMoney(query.data.period.inMinor, user.currency)}</h2> : <Skeleton className="stat-skeleton" />}
             <span className="stat-detail">For the selected period</span>
           </article>
-          <article className="stat-card">
+          <article className="stat-card cash-out-card">
             <div className="stat-top"><span>Cash out</span><span className="stat-icon out"><ArrowUpRight size={20} /></span></div>
             {query.data ? <h2>{formatMoney(query.data.period.outMinor, user.currency)}</h2> : <Skeleton className="stat-skeleton" />}
             <span className="stat-detail">For the selected period</span>
@@ -92,7 +83,7 @@ export default function Dashboard() {
           </section>
           <section className="panel member-overview-panel">
             <div className="panel-heading"><div><h2><Users size={18} /> Account summary</h2><p>Cash totals by account for this period.</p></div></div>
-            {!query.data ? <Skeleton className="chart-skeleton" /> : query.data.members?.length ? <div className="member-summary-list">{query.data.members.map((account) => <div className="member-summary-row" key={account.id}><div><strong>{account.name}</strong><small>{account.active === false ? 'Archived · ' : ''}Balance: {formatMoney(account.balanceMinor, user.currency)}</small></div><div className="member-summary-values"><span className="amount-in">+{formatMoney(account.inMinor, user.currency)}</span><span className="amount-out">−{formatMoney(account.outMinor, user.currency)}</span></div></div>)}</div> : <EmptyState icon={Users} title="No accounts added" message="Add accounts in Settings to start tracking individual ledgers." />}
+            {!query.data ? <Skeleton className="chart-skeleton" /> : query.data.members?.length ? <div className="member-summary-list">{query.data.members.map((account) => <div className="member-summary-row" key={account.id}><div><strong>{account.name}</strong><small>{account.deleted ? 'Deleted · ' : account.active === false ? 'Archived · ' : ''}Balance: {formatMoney(account.balanceMinor, user.currency)}</small></div><div className="member-summary-values"><span className="amount-in">+{formatMoney(account.inMinor, user.currency)}</span><span className="amount-out">−{formatMoney(account.outMinor, user.currency)}</span></div></div>)}</div> : <EmptyState icon={Users} title="No accounts added" message="Add accounts in Settings to start tracking individual ledgers." />}
           </section>
         </div>
       </>}

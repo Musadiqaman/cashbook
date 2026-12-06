@@ -16,32 +16,40 @@ function escapeReceiptText(value) {
 }
 
 function printEntryReceipt(entry, currency, notify) {
-  const printWindow = window.open('', '_blank', 'width=520,height=720');
+  const printWindow = window.open('', '_blank', 'width=420,height=720');
   if (!printWindow) {
     notify('Allow pop-ups for Cashbook to print this receipt.', 'error');
     return;
   }
   const type = entry.type === 'in' ? 'CASH IN' : 'CASH OUT';
   const amount = `${entry.type === 'in' ? '+' : '−'}${formatMoney(entry.amountMinor, currency)}`;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Cashbook receipt</title><style>
-    *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1d2923;margin:0;padding:30px;background:#fff}
-    .receipt{max-width:420px;margin:0 auto;border:1px solid #d9e2dc;border-radius:12px;padding:28px}
-    h1{font-size:22px;margin:0 0 5px}.sub{font-size:11px;color:#718078;margin-bottom:24px}
-    .type{display:inline-block;background:#edf5ef;color:#176447;border-radius:6px;padding:6px 9px;font-size:11px;font-weight:bold;letter-spacing:.6px}
-    .amount{font-size:30px;font-weight:700;margin:18px 0 24px;color:${entry.type === 'in' ? '#16845b' : '#d9482b'}}
-    .line{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e8eee9;padding:12px 0;font-size:13px}
-    .line span{color:#718078}.line strong{text-align:right;overflow-wrap:anywhere}.foot{margin-top:22px;padding-top:14px;border-top:1px dashed #cbd6ce;color:#718078;font-size:10px;text-align:center}
-    @media print{body{padding:0}.receipt{border:0;border-radius:0;max-width:none;padding:10mm}}
-  </style></head><body><main class="receipt"><h1>Cashbook</h1><div class="sub">Transaction receipt</div><span class="type">${type}</span><div class="amount">${escapeReceiptText(amount)}</div>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RAFIQ SONS Receipt</title><style>
+    @page{size:80mm auto;margin:0}
+    *{box-sizing:border-box}
+    html,body{width:80mm;min-width:80mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif}
+    body{font-size:11px}
+    .receipt{width:72mm;margin:0 auto;padding:4mm 0 5mm}
+    h1{font-size:19px;line-height:1.15;text-align:center;font-weight:800;letter-spacing:.3px;margin:0 0 3px;text-transform:uppercase}
+    .sub{font-size:10px;text-align:center;letter-spacing:.7px;margin:0 0 5mm}
+    .rule{border-top:1px dashed #222;margin:3mm 0}
+    .type{text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;margin:0 0 2mm}
+    .amount{text-align:center;font-size:24px;line-height:1.2;font-weight:800;margin:3mm 0 5mm;overflow-wrap:anywhere}
+    .line{display:flex;justify-content:space-between;align-items:flex-start;gap:3mm;border-top:1px dashed #777;padding:2.8mm 0;font-size:11px;line-height:1.3}
+    .line span{flex:0 0 25mm}
+    .line strong{flex:1;text-align:right;overflow-wrap:anywhere}
+    .foot{border-top:1px dashed #222;margin-top:4mm;padding-top:3mm;text-align:center;font-size:9px}
+    @media screen{body{background:#e8e8e8;padding:12px 0}.receipt{background:#fff;padding:5mm;box-shadow:0 2px 14px #0002}}
+    @media print{html,body{width:80mm;margin:0;padding:0}.receipt{width:72mm;margin:0 auto;padding:3mm 0 4mm;box-shadow:none}}
+  </style></head><body><main class="receipt"><h1>RAFIQ SONS</h1><div class="sub">TRANSACTION RECEIPT</div><div class="rule"></div><div class="type">${type}</div><div class="amount">${escapeReceiptText(amount)}</div>
   <div class="line"><span>Description</span><strong>${escapeReceiptText(entry.title)}</strong></div>
   <div class="line"><span>Account</span><strong>${escapeReceiptText(entry.memberName || entry.userName || 'Account')}</strong></div>
   <div class="line"><span>Entry date</span><strong>${escapeReceiptText(dateLabel(entry.occurredOn))}</strong></div>
-  <div class="foot">Generated from Cashbook</div></main></body></html>`;
+  <div class="foot">Thank you · RAFIQ SONS</div></main></body></html>`;
   printWindow.document.open();
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.focus();
-  window.setTimeout(() => printWindow.print(), 250);
+  printWindow.setTimeout(() => printWindow.print(), 450);
 }
 
 export function EntryTable({ entries = [], loading = false, error, retry, compact = false }) {
@@ -139,15 +147,16 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
 export function RecentEntries({ type, title = 'Recent transactions' }) {
   const { user } = useAuth();
   const [memberId, setMemberId] = useState('');
+  const [sort, setSort] = useState('desc');
   const query = useQuery({
-    queryKey: ['entries', user.id, 'recent', type, memberId],
-    queryFn: ({ signal }) => api(`/entries?${queryString({ type, memberId, limit: 5, sort: 'desc' })}`, { signal }),
+    queryKey: ['entries', user.id, 'recent', type, memberId, sort],
+    queryFn: ({ signal }) => api(`/entries?${queryString({ type, memberId, limit: 5, sort })}`, { signal }),
   });
   return (
     <section className="panel recent-panel">
       <div className="panel-heading recent-heading">
         <div><h2>{title}</h2></div>
-        <div className="recent-actions"><MemberSelect value={memberId} onChange={setMemberId} label="Account" /><Link to={`/transactions${type ? `?type=${type}` : ''}${memberId ? `&memberId=${memberId}` : ''}`} className="text-link">View all <ArrowRight size={16} /></Link></div>
+        <div className="recent-actions"><MemberSelect value={memberId} onChange={setMemberId} label="Account" /><label className="member-select sort-select"><span>Order</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label><Link to={`/transactions?type=${type || ''}${memberId ? `&memberId=${memberId}` : ''}&sort=${sort}`} className="text-link">View all <ArrowRight size={16} /></Link></div>
       </div>
       <EntryTable entries={query.data?.items} loading={query.isPending} error={query.error} retry={query.refetch} compact />
     </section>

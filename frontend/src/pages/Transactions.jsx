@@ -16,7 +16,14 @@ export default function Transactions() {
     notify = useToast(),
     [params] = useSearchParams();
   const initialDay = today(user.timezone);
-  const [filters, setFilters] = useState({ ...empty, from: initialDay, to: initialDay, type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '', memberId: params.get('memberId') || '' });
+  const [filters, setFilters] = useState({
+    ...empty,
+    from: initialDay,
+    to: initialDay,
+    type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '',
+    memberId: params.get('memberId') || '',
+    sort: ['asc', 'desc'].includes(params.get('sort')) ? params.get('sort') : 'asc',
+  });
   const [dateRange, setDateRange] = useState({ period: 'today', from: initialDay, to: initialDay });
   const [stack, setStack] = useState(['']);
   const [size, setSize] = useState(20);

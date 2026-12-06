@@ -9,6 +9,9 @@ const brotherSchema = new Schema(
     legacyUserId: { type: Schema.Types.ObjectId },
     createdBy: { type: Schema.Types.ObjectId, required: true },
     active: { type: Boolean, default: true },
+    // A deleted account is retained as a hidden historical reference so its entries remain intact.
+    deleted: { type: Boolean, default: false },
+    deletedAt: { type: Date },
   },
   { timestamps: true, autoIndex: false },
 );

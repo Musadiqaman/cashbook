@@ -385,7 +385,7 @@ test('overview balance follows the selected date range and All Time includes lif
   assert.equal(allTimeOverview.body.seriesGranularity, 'month');
 });
 
-test('ledger account deletion permanently removes its linked historic entries', async () => {
+test('deleting a ledger account hides only the account and preserves its historic entries', async () => {
   const member = await addBrother(owner, 'Temporary Ledger');
   const created = await create(adminOne, input({ memberId: member.id, title: 'Linked ledger entry' }));
   assert.equal(created.status, 201, created.text);
@@ -397,10 +397,22 @@ test('ledger account deletion permanently removes its linked historic entries', 
   const deleted = await call(owner, 'delete', `/api/team/members/${member.id}`);
   assert.equal(deleted.status, 200, deleted.text);
   assert.equal(deleted.body.deleted, true);
-  assert.equal(deleted.body.deletedEntries, 1);
-  assert.equal(await models.Brother.findById(member.id), null);
-  assert.equal(await models.Entry.findById(created.body.entry.id), null);
-  assert.equal((await call(owner, 'get', '/api/team/members')).body.members.some((item) => item.id === member.id), false);
+  assert.equal(deleted.body.preservedEntries, 1);
+
+  const retainedAccount = await models.Brother.findById(member.id).lean();
+  assert.equal(retainedAccount.deleted, true);
+  assert.equal(retainedAccount.active, false);
+  assert.ok(await models.Entry.findById(created.body.entry.id));
+
+  const activeMembers = await call(owner, 'get', '/api/team/members');
+  assert.equal(activeMembers.body.members.some((item) => item.id === member.id), false);
+  const editMembers = await call(owner, 'get', '/api/team/members?includeDeleted=true');
+  assert.equal(editMembers.body.members.some((item) => item.id === member.id && item.deleted), true);
+
+  const entries = await call(owner, 'get', '/api/entries');
+  assert.equal(entries.body.items.some((item) => item.id === created.body.entry.id), true);
+  assert.equal(entries.body.items.find((item) => item.id === created.body.entry.id).memberName, 'Renamed Ledger');
+
   const logs = await call(owner, 'get', '/api/team/activity');
   assert.equal(logs.body.items.some((item) => item.action === 'account_permanently_deleted'), true);
 });

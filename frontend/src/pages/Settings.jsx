@@ -79,14 +79,14 @@ export default function Settings() {
   });
   const deleteBrotherMutation = useMutation({
     mutationFn: (id) => api(`/team/members/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['team-members'] });
       client.invalidateQueries({ queryKey: ['dashboard'] });
       client.invalidateQueries({ queryKey: ['entries'] });
       client.invalidateQueries({ queryKey: ['trash'] });
       client.invalidateQueries({ queryKey: ['activity'] });
       setDeletingBrother(null);
-      notify('Account and its linked transactions were permanently deleted.');
+      notify(`Account removed. ${result.preservedEntries ?? 0} historical transaction(s) kept.`);
     },
   });
   const accountMutation = useMutation({
@@ -204,7 +204,7 @@ export default function Settings() {
               <FormError error={accountMutation.error} />
               <Field label="Account holder name"><input value={accountForm.name} onChange={(event) => setAccountForm({ ...accountForm, name: event.target.value })} minLength={2} maxLength={80} required placeholder="Full name" /></Field>
               <Field label="Email address"><input type="email" value={accountForm.email} onChange={(event) => setAccountForm({ ...accountForm, email: event.target.value })} required placeholder="account@example.com" /></Field>
-              <Field label="Password" hint="Leave blank only to link an existing unassigned account. New accounts need at least 6 characters."><input type="password" value={accountForm.password} onChange={(event) => setAccountForm({ ...accountForm, password: event.target.value })} minLength={6} maxLength={128} autoComplete="new-password" placeholder="New account password" /></Field>
+              <Field label="Password" ><input type="password" value={accountForm.password} onChange={(event) => setAccountForm({ ...accountForm, password: event.target.value })} minLength={6} maxLength={128} autoComplete="new-password" placeholder="New account password" /></Field>
               <Field label="Role"><select value={accountForm.role} onChange={(event) => setAccountForm({ ...accountForm, role: event.target.value })}><option value="admin">Admin</option><option value="cashier">Cashier</option></select></Field>
               <div className="setting-form-footer"><Button loading={accountMutation.isPending} disabled={!online}><UserPlus size={17} /> Create account</Button></div>
             </form>
@@ -474,14 +474,14 @@ export default function Settings() {
         open={!!deletingBrother}
         onClose={() => !deleteBrotherMutation.isPending && setDeletingBrother(null)}
         title="Delete this account?"
-        description={deletingBrother ? `${deletingBrother.name} and every transaction linked to this ledger account will be permanently deleted. This cannot be undone.` : ''}
+        description={deletingBrother ? `${deletingBrother.name} will be removed from the active accounts list. All existing transactions, receipts and reports will be preserved under this account's historical name.` : ''}
       >
         <div className="form-stack">
           <FormError error={deleteBrotherMutation.error} />
         </div>
         <div className="dialog-footer">
           <Button type="button" variant="secondary" onClick={() => setDeletingBrother(null)} disabled={deleteBrotherMutation.isPending}>Cancel</Button>
-          <Button variant="danger" loading={deleteBrotherMutation.isPending} disabled={!online} onClick={() => deleteBrotherMutation.mutate(deletingBrother.id)}>Delete permanently</Button>
+          <Button variant="danger" loading={deleteBrotherMutation.isPending} disabled={!online} onClick={() => deleteBrotherMutation.mutate(deletingBrother.id)}>Delete account</Button>
         </div>
       </Dialog>
       <Dialog

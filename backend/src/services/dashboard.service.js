@@ -14,7 +14,7 @@ function safeTotal(value = 0) {
 function summary(row = {}) { return { inMinor: safeTotal(row.inMinor), outMinor: safeTotal(row.outMinor), count: safeTotal(row.count) }; }
 export async function dashboard(actor, range) {
   const allBrothers = await Brother.find({ workspaceId: actor.workspaceId })
-    .select('_id name legacyUserId active')
+    .select('_id name legacyUserId active deleted')
     .sort({ createdAt: 1, _id: 1 })
     .lean();
   let brothers = allBrothers;
@@ -90,6 +90,7 @@ export async function dashboard(actor, range) {
       inMinor: currentPeriod.inMinor, outMinor: currentPeriod.outMinor, count: currentPeriod.count,
       balanceMinor: currentPeriod.inMinor - currentPeriod.outMinor,
       active: brother.active !== false,
+      deleted: brother.deleted === true,
     };
   };
   return {
