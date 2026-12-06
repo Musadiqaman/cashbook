@@ -4176,3 +4176,34 @@ textarea:focus {
     width: 100%;
   }
 }
+
+
+/* Shared date-range picker used by Overview and Transactions. */
+.date-range-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.date-range-control .dashboard-date-picker { position: relative; }
+.date-range-dialog-body { display: grid; gap: 20px; }
+.date-range-dialog-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.date-range-dialog-fields input { min-height: 46px; }
+.date-range-dialog-footer { padding-top: 0; }
+.transaction-filter-actions { flex-wrap: wrap; }
+.transaction-reset-button { min-height: 39px; white-space: nowrap; }
+.team-row-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.team-row-actions .icon-button { width: 33px; height: 33px; }
+@media (max-width: 640px) {
+  .date-range-control { width: 100%; flex-wrap: wrap; }
+  .date-range-control .dashboard-date-picker { flex: 0 0 auto; }
+  .date-range-dialog-fields { grid-template-columns: 1fr; }
+  .transaction-filter-actions .date-range-control { flex: 1 1 100%; }
+  .transaction-reset-button { flex: 1 1 100%; justify-content: center; }
+  .team-member-row { flex-wrap: wrap; }
+  .team-row-actions { margin-left: auto; }
+}
+.transactions-panel { overflow: visible; }
+.transactions-panel .filters-top { position: relative; z-index: 5; }
+
+.date-range-limit-hint { margin-top: -8px; color: var(--coral); }

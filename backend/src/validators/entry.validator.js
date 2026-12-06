@@ -41,11 +41,21 @@ export const querySchema = z.object({
   message: 'The start date must come before the end date.', path: ['from'],
 });
 export const rangeSchema = z.object({
-  from: date,
-  to: date,
+  from: date.optional(),
+  to: date.optional(),
   memberId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
-}).strict().refine((v) => v.from <= v.to && dayCount(v.from, v.to) <= 366, {
-  message: 'Choose a date range of up to 366 days.', path: ['from'],
+  allTime: z.enum(['true']).optional(),
+}).strict().superRefine((value, context) => {
+  if (value.allTime === 'true') {
+    if (value.from || value.to) context.addIssue({ code: 'custom', message: 'All Time cannot be combined with date bounds.', path: ['from'] });
+    return;
+  }
+  if (!value.from || !value.to) {
+    context.addIssue({ code: 'custom', message: 'Choose both a start and end date.', path: ['from'] });
+    return;
+  }
+  if (value.from > value.to || dayCount(value.from, value.to) > 366)
+    context.addIssue({ code: 'custom', message: 'Choose a date range of up to 366 days.', path: ['from'] });
 });
 export function entryInput(schema, body, user) {
   const data = parse(schema, body);

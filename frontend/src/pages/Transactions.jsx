@@ -1,24 +1,27 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { FileDown, ArrowDownLeft, ChevronLeft, ChevronRight, Filter, RotateCcw } from 'lucide-react';
+import { FileDown, ArrowDownLeft, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, queryString } from '../services/api.js';
+import { today } from '../utils/format.js';
 import { Button } from '../components/UI.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { EntryTable } from '../components/ledger/EntryTable.jsx';
 import { MemberSelect } from '../components/MemberSelect.jsx';
+import { DateRangeFilter } from '../components/DateRangeFilter.jsx';
 const empty = { type: '', memberId: '', category: '', from: '', to: '' };
 const categoryOptions = ['Sales', 'Salary', 'Freelance', 'Investment', 'Refund', 'Gift', 'Other income', 'Expenses', 'Shop expenses', 'Supplies', 'Rent', 'Utilities', 'Transport', 'Food', 'Shopping', 'Health', 'Other expense'];
 export default function Transactions() {
   const { user } = useAuth(),
     notify = useToast(),
     [params] = useSearchParams();
-  const [filters, setFilters] = useState({ ...empty, type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '', memberId: params.get('memberId') || '', category: params.get('category') || '' }),
-    [stack, setStack] = useState(['']),
-    [size, setSize] = useState(20),
-    [exporting, setExporting] = useState(false),
-    [expanded, setExpanded] = useState(false);
+  const initialDay = today(user.timezone);
+  const [filters, setFilters] = useState({ ...empty, from: initialDay, to: initialDay, type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '', memberId: params.get('memberId') || '', category: params.get('category') || '' });
+  const [dateRange, setDateRange] = useState({ period: 'today', from: initialDay, to: initialDay });
+  const [stack, setStack] = useState(['']);
+  const [size, setSize] = useState(20);
+  const [exporting, setExporting] = useState(false);
   const cursor = stack.at(-1),
     query = useQuery({
       queryKey: ['entries', user.id, 'list', filters, cursor, size],
@@ -28,7 +31,17 @@ export default function Transactions() {
     setFilters((current) => ({ ...current, [name]: value }));
     setStack(['']);
   };
-  const reset = () => { setFilters(empty); setStack(['']); };
+  const reset = () => {
+    const day = today(user.timezone);
+    setFilters({ ...empty, from: day, to: day });
+    setDateRange({ period: 'today', from: day, to: day });
+    setStack(['']);
+  };
+  const changeDateRange = (next) => {
+    setDateRange(next);
+    setFilters((current) => ({ ...current, from: next.from, to: next.to }));
+    setStack(['']);
+  };
   const exportPdf = async () => {
     setExporting(true);
     try {
@@ -56,16 +69,12 @@ export default function Transactions() {
             {[['', 'All entries'], ['in', 'Cash in'], ['out', 'Cash out']].map(([value, label]) => <button key={value} onClick={() => change('type', value)} className={filters.type === value ? 'active' : ''} aria-pressed={filters.type === value}>{label}</button>)}
           </div>
           <div className="filter-actions transaction-filter-actions">
-            <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Account" />
+            <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Account" includeArchived />
             <label className="member-select category-select"><span>Category</span><select value={filters.category} onChange={(event) => change('category', event.target.value)}><option value="">All categories</option>{categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-            <button className={`filter-toggle ${expanded ? 'active' : ''}`} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}><Filter size={17} /> Dates</button>
+            <DateRangeFilter value={dateRange} onChange={changeDateRange} timezone={user.timezone} />
+            <Button variant="ghost" className="transaction-reset-button" onClick={reset}><RotateCcw size={16} /> Reset filters</Button>
           </div>
         </div>
-        {expanded && <div className="filters-expanded">
-          <label>From<input type="date" min="2000-01-01" max={filters.to || undefined} value={filters.from} onChange={(event) => change('from', event.target.value)} /></label>
-          <label>To<input type="date" min={filters.from || '2000-01-01'} value={filters.to} onChange={(event) => change('to', event.target.value)} /></label>
-          <Button variant="ghost" onClick={reset}><RotateCcw size={16} /> Reset filters</Button>
-        </div>}
         <EntryTable entries={query.data?.items} loading={query.isPending} error={query.error} retry={query.refetch} />
         <div className="pagination">
           <div><span>Page {stack.length}</span><span className="muted"> · {query.data?.items.length || 0} entries</span></div>

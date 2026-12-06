@@ -66,7 +66,7 @@ export default function TrashPage() {
           <h1>Trash</h1>
           <p>Restore deleted entries or permanently remove them.</p>
         </div>
-        <MemberSelect value={accountId} onChange={(value) => { setAccountId(value); setOffset(0); }} label="Account" />
+        <MemberSelect value={accountId} onChange={(value) => { setAccountId(value); setOffset(0); }} label="Account" includeArchived />
       </div>
       <FormError error={restoreMutation.error} />
 

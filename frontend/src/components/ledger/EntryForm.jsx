@@ -219,7 +219,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           <input name="title" value={form.title} onChange={change} placeholder={form.type === 'in' ? 'e.g. Payment received' : 'e.g. Office rent'} required minLength={2} maxLength={100} />
         </Field>
         <div className="form-grid entry-extra-fields">
-          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
+          <div className="field"><MemberSelect value={form.memberId} onChange={(value) => { setForm((current) => ({ ...current, memberId: value })); key.current = crypto.randomUUID(); setLocalError(null); mutation.reset(); }} label="Account" allowAll={false} required stacked includeArchived={Boolean(entry)} />{error?.fields?.memberId && <span className="field-error">{error.fields.memberId}</span>}</div>
           <Field label={form.type === 'out' ? 'Expense category' : 'Category'} error={error?.fields?.category}>
             <select name="category" value={form.category} onChange={change} required>
               {categories[form.type].map((category) => <option key={category} value={category}>{category}</option>)}

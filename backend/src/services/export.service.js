@@ -49,7 +49,7 @@ function makePdf(pages) {
 
 async function reportRows(user, query) {
   if (query.cursor) throw new AppError(400, 'INVALID_EXPORT', 'Remove the page cursor when exporting.');
-  const brothers = await Brother.find({ workspaceId: user.workspaceId, active: true }).select('_id name legacyUserId').lean();
+  const brothers = await Brother.find({ workspaceId: user.workspaceId }).select('_id name legacyUserId').lean();
   let selected = brothers;
   if (query.memberId) {
     selected = brothers.filter((brother) => String(brother._id) === query.memberId);

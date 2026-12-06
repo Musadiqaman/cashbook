@@ -13,8 +13,8 @@ function safeTotal(value = 0) {
 }
 function summary(row = {}) { return { inMinor: safeTotal(row.inMinor), outMinor: safeTotal(row.outMinor), count: safeTotal(row.count) }; }
 export async function dashboard(actor, range) {
-  const allBrothers = await Brother.find({ workspaceId: actor.workspaceId, active: true })
-    .select('_id name legacyUserId')
+  const allBrothers = await Brother.find({ workspaceId: actor.workspaceId })
+    .select('_id name legacyUserId active')
     .sort({ createdAt: 1, _id: 1 })
     .lean();
   let brothers = allBrothers;
@@ -23,41 +23,56 @@ export async function dashboard(actor, range) {
     if (!brothers.length) throw new AppError(404, 'BROTHER_NOT_FOUND', 'This account is not in your cashbook.');
   }
   const entryFilter = brotherEntryFilter(brothers);
-  const days = dayCount(range.from, range.to);
-  const current = { $gte: range.from, $lte: range.to };
-  const prior = { $gte: addDays(range.from, -days), $lt: range.from };
-  const [results, lifetimeRows, periodRows] = await Promise.all([
+  const allTime = range.allTime === 'true';
+  const days = allTime ? 0 : dayCount(range.from, range.to);
+  const current = allTime ? null : { $gte: range.from, $lte: range.to };
+  const prior = allTime ? null : { $gte: addDays(range.from, -days), $lt: range.from };
+  const periodStages = allTime ? [totalGroup()] : [{ $match: { occurredOn: current } }, totalGroup()];
+  const previousStages = allTime ? [{ $match: { _id: { $exists: false } } }, totalGroup()] : [{ $match: { occurredOn: prior } }, totalGroup()];
+  const seriesStages = allTime
+    ? [
+        { $group: { _id: { month: { $substrBytes: ['$occurredOn', 0, 7] }, type: '$type' }, total: { $sum: { $toDecimal: '$amountMinor' } } } },
+        { $sort: { '_id.month': 1 } },
+      ]
+    : [
+        { $match: { occurredOn: current } },
+        { $group: { _id: { date: '$occurredOn', type: '$type' }, total: { $sum: { $toDecimal: '$amountMinor' } } } },
+      ];
+  const accountPeriodStages = allTime ? [] : [{ $match: { occurredOn: current } }];
+  const [results, periodRows] = await Promise.all([
     Entry.aggregate([
       { $match: entryFilter },
       { $project: { memberId: 1, userId: 1, type: 1, amountMinor: 1, occurredOn: 1 } },
       { $facet: {
         lifetime: [totalGroup()],
-        period: [{ $match: { occurredOn: current } }, totalGroup()],
-        previous: [{ $match: { occurredOn: prior } }, totalGroup()],
-        daily: [{ $match: { occurredOn: current } }, { $group: { _id: { date: '$occurredOn', type: '$type' }, total: { $sum: { $toDecimal: '$amountMinor' } } } }],
+        period: periodStages,
+        previous: previousStages,
+        daily: seriesStages,
       } },
     ]).option({ maxTimeMS: 10000 }),
     Entry.aggregate([
       { $match: entryFilter },
-      { $group: { _id: { $ifNull: ['$memberId', '$userId'] }, inMinor: moneySum('in'), outMinor: moneySum('out'), count: { $sum: 1 } } },
-    ]).option({ maxTimeMS: 10000 }),
-    Entry.aggregate([
-      { $match: { ...entryFilter, occurredOn: current } },
+      ...accountPeriodStages,
       { $group: { _id: { $ifNull: ['$memberId', '$userId'] }, inMinor: moneySum('in'), outMinor: moneySum('out'), count: { $sum: 1 } } },
     ]).option({ maxTimeMS: 10000 }),
   ]);
   const data = results[0] || {};
   const lifetime = summary(data.lifetime?.[0]), period = summary(data.period?.[0]), previous = summary(data.previous?.[0]);
-  const lifetimeMap = new Map(lifetimeRows.map((row) => [String(row._id), summary(row)]));
   const periodMap = new Map(periodRows.map((row) => [String(row._id), summary(row)]));
   const series = new Map();
-  for (let i = 0; i < days; i++) {
-    const date = addDays(range.from, i);
-    series.set(date, { date, inMinor: 0, outMinor: 0 });
+  if (!allTime) {
+    for (let i = 0; i < days; i++) {
+      const date = addDays(range.from, i);
+      series.set(date, { date, inMinor: 0, outMinor: 0 });
+    }
   }
   for (const row of data.daily || []) {
-    const dateRow = series.get(row._id.date);
-    if (dateRow) dateRow[row._id.type === 'in' ? 'inMinor' : 'outMinor'] = safeTotal(row.total);
+    const date = allTime ? `${row._id.month}-01` : row._id.date;
+    const dateRow = series.get(date) || (allTime ? { date, inMinor: 0, outMinor: 0 } : null);
+    if (dateRow) {
+      dateRow[row._id.type === 'in' ? 'inMinor' : 'outMinor'] = safeTotal(row.total);
+      series.set(date, dateRow);
+    }
   }
   const combine = (map, keys) => {
     const rows = keys.map((key) => map.get(key)).filter(Boolean);
@@ -69,23 +84,24 @@ export async function dashboard(actor, range) {
   };
   const memberTotals = (brother) => {
     const keys = [String(brother._id), brother.legacyUserId ? String(brother.legacyUserId) : null].filter(Boolean);
-    const all = combine(lifetimeMap, keys);
     const currentPeriod = combine(periodMap, keys);
     return {
       id: String(brother._id), name: brother.name,
       inMinor: currentPeriod.inMinor, outMinor: currentPeriod.outMinor, count: currentPeriod.count,
-      balanceMinor: all.inMinor - all.outMinor,
+      balanceMinor: currentPeriod.inMinor - currentPeriod.outMinor,
+      active: brother.active !== false,
     };
   };
   return {
     range,
     memberId: range.memberId || null,
     currency: actor.currency,
-    balanceMinor: lifetime.inMinor - lifetime.outMinor,
+    balanceMinor: period.inMinor - period.outMinor,
     lifetime,
     period,
     previous,
     series: [...series.values()],
+    seriesGranularity: allTime ? 'month' : 'day',
     members: brothers.map(memberTotals),
   };
 }

@@ -4,11 +4,11 @@ import { AppError } from '../utils/errors.js';
 const normalize = (name) => name.trim().normalize('NFKC').replace(/\s+/g, ' ').toLocaleLowerCase('en');
 
 export async function listBrothers(workspaceId) {
-  const members = await Brother.find({ workspaceId, active: true })
-    .select('_id name createdAt')
+  const members = await Brother.find({ workspaceId })
+    .select('_id name active createdAt')
     .sort({ name: 1, _id: 1 })
     .lean();
-  return members.map((member) => ({ id: String(member._id), name: member.name, createdAt: member.createdAt }));
+  return members.map((member) => ({ id: String(member._id), name: member.name, active: member.active !== false, createdAt: member.createdAt }));
 }
 
 export async function createBrother(actor, input) {
@@ -36,4 +36,52 @@ export async function createBrother(actor, input) {
       throw new AppError(409, 'BROTHER_ALREADY_EXISTS', 'An account with this name already exists in the cashbook.');
     throw error;
   }
+}
+
+
+export async function updateBrother(actor, id, input) {
+  if (!/^[a-f\d]{24}$/i.test(String(id)))
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found.');
+  const brother = await Brother.findOne({ _id: id, workspaceId: actor.workspaceId, active: true });
+  if (!brother) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found or is archived.');
+  const name = input.name.trim().replace(/\s+/g, ' ');
+  const normalizedName = normalize(name);
+  try {
+    brother.name = name;
+    brother.normalizedName = normalizedName;
+    await brother.save();
+  } catch (error) {
+    if (error.code === 11000)
+      throw new AppError(409, 'ACCOUNT_ALREADY_EXISTS', 'An account with this name already exists in the cashbook.');
+    throw error;
+  }
+  await ActivityLog.create({
+    workspaceId: actor.workspaceId,
+    actorId: actor._id,
+    actorName: actor.name,
+    targetUserName: brother.name,
+    action: 'account_updated',
+    details: { memberId: String(brother._id), memberName: brother.name },
+  });
+  return { id: String(brother._id), name: brother.name, active: brother.active, updatedAt: brother.updatedAt };
+}
+
+export async function archiveBrother(actor, id) {
+  if (!/^[a-f\d]{24}$/i.test(String(id)))
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found.');
+  const brother = await Brother.findOneAndUpdate(
+    { _id: id, workspaceId: actor.workspaceId, active: true },
+    { $set: { active: false } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!brother) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This account was not found or is already archived.');
+  await ActivityLog.create({
+    workspaceId: actor.workspaceId,
+    actorId: actor._id,
+    actorName: actor.name,
+    targetUserName: brother.name,
+    action: 'account_archived',
+    details: { memberId: String(brother._id), memberName: brother.name },
+  });
+  return { id: String(brother._id), archived: true };
 }

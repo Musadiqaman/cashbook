@@ -168,6 +168,59 @@ export async function createAdmin(actor, data) {
     linkedExistingAccount: action === 'admin_linked' || action === 'cashier_linked',
   };
 }
+
+export async function updateTeamMember(actor, memberId, data) {
+  if (!mongoose.Types.ObjectId.isValid(memberId))
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found.');
+  const member = await User.findOne({
+    _id: memberId,
+    workspaceId: actor.workspaceId,
+    role: { $in: ['admin', 'cashier'] },
+  }).select('+passwordHash');
+  if (!member)
+    throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'This login account was not found or cannot be edited.');
+
+  const roleChanged = member.role !== data.role;
+  const emailChanged = member.email !== data.email;
+  const passwordChanged = Boolean(data.password);
+  const update = { name: data.name, email: data.email, role: data.role };
+  const revokeSessions = roleChanged || emailChanged || passwordChanged;
+  if (passwordChanged) update.passwordHash = await hashPassword(data.password);
+  if (revokeSessions) update.authVersion = (member.authVersion || 0) + 1;
+
+  let updated;
+  const memberFilter = { _id: member._id, workspaceId: actor.workspaceId, role: { $in: ['admin', 'cashier'] } };
+  if (member.authVersion === undefined) memberFilter.$or = [{ authVersion: { $exists: false } }, { authVersion: 0 }];
+  else memberFilter.authVersion = member.authVersion;
+  try {
+    updated = await User.findOneAndUpdate(
+      memberFilter,
+      { $set: update },
+      { returnDocument: 'after', runValidators: true },
+    );
+  } catch (error) {
+    if (error.code === 11000)
+      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Another login account already uses this email address.');
+    throw error;
+  }
+  if (!updated) throw new AppError(409, 'ACCOUNT_CHANGED', 'This login account changed. Refresh and try again.');
+  if (revokeSessions) {
+    await Session.deleteMany({ userId: member._id }).catch(() =>
+      logger.warn('Old team member sessions will be rejected by auth version'),
+    );
+  }
+  await ActivityLog.create({
+    workspaceId: actor.workspaceId,
+    actorId: actor._id,
+    actorName: actor.name,
+    targetUserId: updated._id,
+    targetUserName: updated.name,
+    action: passwordChanged ? 'user_password_reset' : 'user_updated',
+    details: { email: updated.email, role: updated.role, passwordReset: passwordChanged },
+  });
+  return publicUser(updated);
+}
+
 export async function changePassword(userId, data) {
   const user = await User.findById(userId).select('+passwordHash');
   if (!user || !(await verifyPassword(data.currentPassword, user.passwordHash)))

@@ -316,4 +316,83 @@ test('password change revokes previous sessions and rotates the session', async 
   assert.equal((await call(owner, 'get', '/api/auth/me')).status, 401);
   assert.equal((await call(secondSession, 'get', '/api/auth/me')).status, 401);
   assert.equal((await call(newOwner, 'get', '/api/auth/me')).status, 200);
+  owner = newOwner;
+});
+
+
+test('overview balance follows the selected date range and All Time includes lifetime totals', async () => {
+  const currentDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const yesterday = new Date(`${currentDay}T00:00:00.000Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const yesterdayKey = yesterday.toISOString().slice(0, 10);
+
+  const todayEntry = await create(owner, input({ amount: '100', title: 'Today income' }));
+  const yesterdayEntry = await create(adminOne, input({ type: 'out', amount: '20', title: 'Yesterday expense' }));
+  await models.Entry.updateOne({ _id: todayEntry.body.entry.id }, { $set: { occurredOn: currentDay } });
+  await models.Entry.updateOne({ _id: yesterdayEntry.body.entry.id }, { $set: { occurredOn: yesterdayKey } });
+
+  const todayOverview = await call(owner, 'get', `/api/dashboard?from=${currentDay}&to=${currentDay}`);
+  assert.equal(todayOverview.status, 200, todayOverview.text);
+  assert.equal(todayOverview.body.balanceMinor, 10000);
+  assert.equal(todayOverview.body.period.inMinor, 10000);
+  assert.equal(todayOverview.body.period.outMinor, 0);
+
+  const yesterdayOverview = await call(owner, 'get', `/api/dashboard?from=${yesterdayKey}&to=${yesterdayKey}`);
+  assert.equal(yesterdayOverview.status, 200, yesterdayOverview.text);
+  assert.equal(yesterdayOverview.body.balanceMinor, -2000);
+  assert.equal(yesterdayOverview.body.period.outMinor, 2000);
+
+  const allTimeOverview = await call(owner, 'get', '/api/dashboard?allTime=true');
+  assert.equal(allTimeOverview.status, 200, allTimeOverview.text);
+  assert.equal(allTimeOverview.body.balanceMinor, 8000);
+  assert.equal(allTimeOverview.body.seriesGranularity, 'month');
+});
+
+test('ledger accounts can be renamed and archived without hiding their historic entries', async () => {
+  const member = await addBrother(owner, 'Temporary Ledger');
+  const created = await create(adminOne, input({ memberId: member.id, title: 'Historic ledger entry' }));
+  assert.equal(created.status, 201, created.text);
+
+  const renamed = await call(owner, 'patch', `/api/team/members/${member.id}`, { name: 'Renamed Ledger' });
+  assert.equal(renamed.status, 200, renamed.text);
+  assert.equal(renamed.body.member.name, 'Renamed Ledger');
+
+  const archived = await call(owner, 'delete', `/api/team/members/${member.id}`);
+  assert.equal(archived.status, 200, archived.text);
+  assert.equal(archived.body.archived, true);
+
+  const members = await call(owner, 'get', '/api/team/members');
+  assert.equal(members.body.members.find((item) => item.id === member.id).active, false);
+  const entries = await call(owner, 'get', '/api/entries');
+  assert.equal(entries.body.items.some((item) => item.id === created.body.entry.id && item.memberName === 'Renamed Ledger'), true);
+  const overview = await call(owner, 'get', '/api/dashboard?allTime=true');
+  assert.equal(overview.body.members.some((item) => item.id === member.id && item.active === false), true);
+});
+
+test('Super Admin can edit Admin and Cashier logins and reset their password', async () => {
+  const created = await call(owner, 'post', '/api/team/accounts', {
+    name: 'Editable Login', email: 'editable@example.com', password, role: 'admin',
+  });
+  assert.equal(created.status, 201, created.text);
+  const login = actor(await call(null, 'post', '/api/auth/login', { email: 'editable@example.com', password }));
+
+  const updated = await call(owner, 'patch', `/api/team/accounts/${created.body.account.id}`, {
+    name: 'Updated Login', email: 'updated-login@example.com', role: 'cashier', password: 'A newly reset password 2026',
+  });
+  assert.equal(updated.status, 200, updated.text);
+  assert.equal(updated.body.account.name, 'Updated Login');
+  assert.equal(updated.body.account.role, 'cashier');
+  assert.equal((await call(login, 'get', '/api/auth/me')).status, 401);
+
+  const newLogin = await call(null, 'post', '/api/auth/login', {
+    email: 'updated-login@example.com', password: 'A newly reset password 2026',
+  });
+  assert.equal(newLogin.status, 200, newLogin.text);
+  assert.equal(newLogin.body.user.role, 'cashier');
+  const forbidden = await call(adminOne, 'patch', `/api/team/accounts/${created.body.account.id}`, {
+    name: 'No permission', email: 'updated-login@example.com', role: 'cashier',
+  });
+  assert.equal(forbidden.status, 403);
 });

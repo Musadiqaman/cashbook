@@ -14,6 +14,8 @@ import {
   Users,
   UserPlus,
   Clock,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
@@ -32,6 +34,11 @@ export default function Settings() {
     client = useQueryClient();
   const [brotherForm, setBrotherForm] = useState({ name: '' });
   const [accountForm, setAccountForm] = useState({ name: '', email: '', password: '', role: 'admin' });
+  const [editingBrother, setEditingBrother] = useState(null);
+  const [editingBrotherName, setEditingBrotherName] = useState('');
+  const [deletingBrother, setDeletingBrother] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [userEditForm, setUserEditForm] = useState({ name: '', email: '', role: 'admin', password: '' });
   const lockQuery = useQuery({ queryKey: ['workspace-settings', user.id], queryFn: ({ signal }) => api('/team/settings', { signal }), enabled: user.role !== 'cashier' });
   const [lockForm, setLockForm] = useState({ entryLockEnabled: false, entryLockStart: '20:00', entryLockEnd: '08:00' });
   useEffect(() => { if (lockQuery.data) setLockForm({ entryLockEnabled: lockQuery.data.entryLockEnabled, entryLockStart: lockQuery.data.entryLockStart, entryLockEnd: lockQuery.data.entryLockEnd }); }, [lockQuery.data]);
@@ -57,6 +64,28 @@ export default function Settings() {
     queryFn: ({ signal }) => api('/team/accounts', { signal }),
     enabled: user.role === 'super_admin',
   });
+  const updateBrotherMutation = useMutation({
+    mutationFn: ({ id, name }) => api(`/team/members/${id}`, { method: 'PATCH', body: { name } }),
+    onSuccess: (result) => {
+      client.invalidateQueries({ queryKey: ['team-members'] });
+      client.invalidateQueries({ queryKey: ['dashboard'] });
+      client.invalidateQueries({ queryKey: ['entries'] });
+      client.invalidateQueries({ queryKey: ['activity'] });
+      setEditingBrother(null);
+      notify(`${result.member.name} updated.`);
+    },
+  });
+  const archiveBrotherMutation = useMutation({
+    mutationFn: (id) => api(`/team/members/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['team-members'] });
+      client.invalidateQueries({ queryKey: ['dashboard'] });
+      client.invalidateQueries({ queryKey: ['entries'] });
+      client.invalidateQueries({ queryKey: ['activity'] });
+      setDeletingBrother(null);
+      notify('Account deleted from active accounts. Historical transactions were preserved.');
+    },
+  });
   const accountMutation = useMutation({
     mutationFn: (data) => api('/team/accounts', { method: 'POST', body: data }),
     onSuccess: (result) => {
@@ -64,6 +93,16 @@ export default function Settings() {
       client.invalidateQueries({ queryKey: ['activity'] });
       setAccountForm({ name: '', email: '', password: '', role: 'admin' });
       notify(result.account.linkedExistingAccount ? 'Existing login linked to this cashbook.' : `${result.account.role === 'cashier' ? 'Cashier' : 'Admin'} account created.`);
+    },
+  });
+  const updateUserMutation = useMutation({
+    mutationFn: ({ id, data }) => api(`/team/accounts/${id}`, { method: 'PATCH', body: data }),
+    onSuccess: (result) => {
+      client.invalidateQueries({ queryKey: ['team-accounts'] });
+      client.invalidateQueries({ queryKey: ['activity'] });
+      setEditingUser(null);
+      setUserEditForm({ name: '', email: '', role: 'admin', password: '' });
+      notify(result.account ? 'Login account updated. If its password or role changed, it must sign in again.' : 'Login account updated.');
     },
   });
   const [profile, setProfile] = useState({ name: user.name, timezone: user.timezone }),
@@ -130,7 +169,7 @@ export default function Settings() {
           </form>
           <div className="team-member-list">
             <h3>Saved accounts</h3>
-            {brothersQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : brothersQuery.isError ? <p className="field-error">{brothersQuery.error.message}</p> : brothersQuery.data.members.length ? brothersQuery.data.members.map((member) => <div className="team-member-row" key={member.id}><span className="avatar">{initials(member.name)}</span><span><strong>{member.name}</strong><small>Ledger account</small></span><span className="role-pill admin">Account</span></div>) : <p className="muted">No accounts added yet.</p>}
+            {brothersQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : brothersQuery.isError ? <p className="field-error">{brothersQuery.error.message}</p> : brothersQuery.data.members.length ? brothersQuery.data.members.map((member) => <div className="team-member-row" key={member.id}><span className="avatar">{initials(member.name)}</span><span><strong>{member.name}</strong><small>{member.active === false ? 'Archived account · historical entries kept' : 'Ledger account'}</small></span><span className={`role-pill ${member.active === false ? '' : 'admin'}`}>{member.active === false ? 'Archived' : 'Account'}</span>{member.active !== false && <span className="team-row-actions"><button type="button" className="icon-button bordered" aria-label={`Edit ${member.name}`} onClick={() => { setEditingBrother(member); setEditingBrotherName(member.name); }}><Pencil size={15} /></button><button type="button" className="icon-button bordered delete-action" aria-label={`Delete ${member.name}`} onClick={() => setDeletingBrother(member)}><Trash2 size={15} /></button></span>}</div>) : <p className="muted">No accounts added yet.</p>}
           </div>
         </section>
       )}
@@ -150,7 +189,7 @@ export default function Settings() {
           </form>
           <div className="team-member-list">
             <h3>Current accounts</h3>
-            {accountsQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : accountsQuery.isError ? <p className="field-error">{accountsQuery.error.message}</p> : accountsQuery.data.accounts.map((account) => <div className="team-member-row" key={account.id}><span className="avatar">{initials(account.name)}</span><span><strong>{account.name}</strong><small>{account.email}</small></span><span className={`role-pill ${account.role}`}>{account.role === 'super_admin' ? 'Super Admin' : account.role === 'cashier' ? 'Cashier' : 'Admin'}</span></div>)}
+            {accountsQuery.isPending ? <div className="team-loading"><span /><span /><span /></div> : accountsQuery.isError ? <p className="field-error">{accountsQuery.error.message}</p> : accountsQuery.data.accounts.map((account) => <div className="team-member-row" key={account.id}><span className="avatar">{initials(account.name)}</span><span><strong>{account.name}</strong><small>{account.email}</small></span><span className={`role-pill ${account.role}`}>{account.role === 'super_admin' ? 'Super Admin' : account.role === 'cashier' ? 'Cashier' : 'Admin'}</span>{account.role !== 'super_admin' && <span className="team-row-actions"><button type="button" className="icon-button bordered" aria-label={`Edit ${account.name}`} onClick={() => { setEditingUser(account); setUserEditForm({ name: account.name, email: account.email, role: account.role, password: '' }); }}><Pencil size={15} /></button></span>}</div>)}
           </div>
         </section>
       )}
@@ -385,6 +424,53 @@ export default function Settings() {
           </Button>
         </div>
       </section>
+      <Dialog
+        open={!!editingBrother}
+        onClose={() => !updateBrotherMutation.isPending && setEditingBrother(null)}
+        title="Edit account"
+        description="Change the ledger account name. Existing transactions will use the updated name."
+      >
+        <form className="form-stack" onSubmit={(event) => { event.preventDefault(); updateBrotherMutation.mutate({ id: editingBrother.id, name: editingBrotherName }); }}>
+          <FormError error={updateBrotherMutation.error} />
+          <Field label="Account name"><input value={editingBrotherName} onChange={(event) => setEditingBrotherName(event.target.value)} minLength={2} maxLength={80} required /></Field>
+          <div className="dialog-footer">
+            <Button type="button" variant="secondary" onClick={() => setEditingBrother(null)} disabled={updateBrotherMutation.isPending}>Cancel</Button>
+            <Button loading={updateBrotherMutation.isPending} disabled={!online}>Save changes</Button>
+          </div>
+        </form>
+      </Dialog>
+      <Dialog
+        open={!!deletingBrother}
+        onClose={() => !archiveBrotherMutation.isPending && setDeletingBrother(null)}
+        title="Delete this account?"
+        description={deletingBrother ? `${deletingBrother.name} will be removed from active account selections. Existing transactions and reports will be preserved.` : ''}
+      >
+        <div className="form-stack">
+          <FormError error={archiveBrotherMutation.error} />
+        </div>
+        <div className="dialog-footer">
+          <Button type="button" variant="secondary" onClick={() => setDeletingBrother(null)} disabled={archiveBrotherMutation.isPending}>Cancel</Button>
+          <Button variant="danger" loading={archiveBrotherMutation.isPending} disabled={!online} onClick={() => archiveBrotherMutation.mutate(deletingBrother.id)}>Delete account</Button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={!!editingUser}
+        onClose={() => !updateUserMutation.isPending && setEditingUser(null)}
+        title="Edit login account"
+        description="Update the user's name, email, role or set a new password."
+      >
+        <form className="form-stack" onSubmit={(event) => { event.preventDefault(); updateUserMutation.mutate({ id: editingUser.id, data: { name: userEditForm.name, email: userEditForm.email, role: userEditForm.role, ...(userEditForm.password ? { password: userEditForm.password } : {}) } }); }}>
+          <FormError error={updateUserMutation.error} />
+          <Field label="Full name"><input value={userEditForm.name} onChange={(event) => setUserEditForm({ ...userEditForm, name: event.target.value })} minLength={2} maxLength={80} required /></Field>
+          <Field label="Email address"><input type="email" value={userEditForm.email} onChange={(event) => setUserEditForm({ ...userEditForm, email: event.target.value })} required /></Field>
+          <Field label="Role"><select value={userEditForm.role} onChange={(event) => setUserEditForm({ ...userEditForm, role: event.target.value })}><option value="admin">Admin</option><option value="cashier">Cashier</option></select></Field>
+          <Field label="New password" hint="Leave blank to keep the current password. Setting a new password signs out this user on all devices."><input type="password" value={userEditForm.password} onChange={(event) => setUserEditForm({ ...userEditForm, password: event.target.value })} minLength={6} maxLength={128} autoComplete="new-password" placeholder="Enter a new password" /></Field>
+          <div className="dialog-footer">
+            <Button type="button" variant="secondary" onClick={() => setEditingUser(null)} disabled={updateUserMutation.isPending}>Cancel</Button>
+            <Button loading={updateUserMutation.isPending} disabled={!online}>Save changes</Button>
+          </div>
+        </form>
+      </Dialog>
       <Dialog
         open={!!confirmation}
         onClose={() => !signingOut && setConfirmation(null)}

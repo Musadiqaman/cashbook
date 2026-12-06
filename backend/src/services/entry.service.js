@@ -62,7 +62,7 @@ function scopeFor(brothers, query) {
 }
 
 export async function workspaceBrothers(actor) {
-  return Brother.find({ workspaceId: actor.workspaceId, active: true })
+  return Brother.find({ workspaceId: actor.workspaceId })
     .select('_id name legacyUserId active createdAt')
     .sort({ createdAt: 1, _id: 1 })
     .lean();
@@ -76,16 +76,14 @@ function selectedBrothers(brothers, brotherId) {
   return selected;
 }
 
-async function resolveBrother(actor, requestedId) {
+async function resolveBrother(actor, requestedId, allowArchived = false) {
   if (!requestedId)
     throw new AppError(400, 'BROTHER_REQUIRED', 'Select the account this entry belongs to.', {
       memberId: 'Select an account.',
     });
-  const brother = await Brother.findOne({
-    _id: requestedId,
-    workspaceId: actor.workspaceId,
-    active: true,
-  }).select('_id name').lean();
+  const filter = { _id: requestedId, workspaceId: actor.workspaceId };
+  if (!allowArchived) filter.active = true;
+  const brother = await Brother.findOne(filter).select('_id name active').lean();
   if (!brother)
     throw new AppError(400, 'INVALID_MEMBER', 'Select a valid account from this cashbook.', {
       memberId: 'Select a valid account.',
@@ -302,7 +300,9 @@ export async function editEntry(actor, id, input) {
   if (entry.version !== input.version) throw conflict();
   if (entry.version >= MAX_EDIT_VERSION) throw new AppError(409, 'HISTORY_LIMIT', 'This entry reached its revision limit.');
   const { version, ...changes } = input;
-  const brother = await resolveBrother(actor, changes.memberId || String(entry.memberId));
+  const requestedMemberId = changes.memberId || String(entry.memberId);
+  const keepArchivedAccount = String(requestedMemberId) === String(entry.memberId);
+  const brother = await resolveBrother(actor, requestedMemberId, keepArchivedAccount);
   changes.memberId = brother._id;
   if (changes.category && !categories[changes.type || entry.type].includes(changes.category))
     throw new AppError(400, 'INVALID_CATEGORY', 'Choose a valid category for this entry.');
