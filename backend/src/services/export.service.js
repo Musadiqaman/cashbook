@@ -107,7 +107,7 @@ export async function exportPdf(user, query) {
     content += rect(38, tableTop - 25, 536, 25, '0.07 0.31 0.23');
     content += pdfText('DATE', 46, tableTop - 17, 12.5, 'F2', '1 1 1');
     content += pdfText('TYPE', 111, tableTop - 17, 12.5, 'F2', '1 1 1');
-    content += pdfText('DESCRIPTION / CATEGORY', 176, tableTop - 17, 12.5, 'F2', '1 1 1');
+    content += pdfText('DESCRIPTION', 176, tableTop - 17, 12.5, 'F2', '1 1 1');
     content += pdfText('ACCOUNT', 388, tableTop - 17, 12.5, 'F2', '1 1 1');
     content += pdfText('AMOUNT', 510, tableTop - 17, 12.5, 'F2', '1 1 1');
 
@@ -121,8 +121,6 @@ export async function exportPdf(user, query) {
       content += pdfText(entry.occurredOn, 46, y, 12.5, 'F1', '0.25 0.30 0.28');
       content += pdfText(entry.type === 'in' ? 'Cash in' : 'Cash out', 111, y, 12.5, 'F2', entry.type === 'in' ? '0.12 0.46 0.32' : '0.67 0.36 0.27');
       content += pdfText(String(entry.title).slice(0, 34), 176, y, 12.5, 'F2', '0.17 0.23 0.20');
-      const subline = `${entry.category || ''}${entry.imageCount ? ` | ${entry.imageCount} image(s)` : ''}`;
-      content += pdfText(subline.slice(0, 30), 176, y - 10, 12.5, 'F1', '0.48 0.53 0.50');
       content += pdfText(String(entry.memberName).slice(0, 20), 388, y, 12.5, 'F1', '0.25 0.30 0.28');
 
       const amount = `${currencyLabel} ${commaDecimal(entry.amountMinor)}`;
