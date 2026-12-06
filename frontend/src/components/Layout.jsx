@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Activity,
-  Settings, LogOut, Moon, Sun, Download, WifiOff, Trash2,
+  LayoutDashboard, ArrowDownLeft, ArrowUpRight, ArrowLeftRight,
+  Settings, LogOut, Moon, Sun, Download, WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
@@ -16,16 +16,19 @@ const links = [
   { to: '/cash-in', label: 'Cash in', icon: ArrowDownLeft },
   { to: '/cash-out', label: 'Cash out', icon: ArrowUpRight },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/activity', label: 'Activity Logs', icon: Activity },
-  { to: '/trash', label: 'Trash', icon: Trash2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 export function Layout() {
   const { user, logout } = useAuth(), { toggle, resolved } = useTheme(), pwa = usePwa(), online = useOnline(), notify = useToast(), location = useLocation();
   const [leaving, setLeaving] = useState(false);
   const visibleLinks = user.role === 'cashier'
-    ? links.filter((item) => ['/cash-in', '/cash-out', '/activity', '/settings'].includes(item.to))
+    ? links.filter((item) => ['/cash-in', '/cash-out', '/settings'].includes(item.to))
     : links;
+  const routeLabels = { '/activity': 'Activity Logs', '/trash': 'Trash' };
+  const currentPageLabel = links.find((item) => item.to === location.pathname)?.label
+    || routeLabels[location.pathname]
+    || 'Overview';
+  const isSettingsToolPage = ['/activity', '/trash'].includes(location.pathname);
   const signOut = async () => {
     setLeaving(true);
     try { await logout(); } catch (error) { notify(error.message, 'error'); }
@@ -38,7 +41,7 @@ export function Layout() {
         <NavLink to={user.role === 'cashier' ? '/cash-in' : '/'} className="brand-link" aria-label="Cashbook overview"><Brand /></NavLink>
         <div className="workspace-label">FAMILY CASHBOOK</div>
         <nav aria-label="Main navigation">
-          {visibleLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} end={end} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          {visibleLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} end={end} to={to} className={({ isActive }) => `nav-link ${(isActive || (to === '/settings' && isSettingsToolPage)) ? 'active' : ''}`}>
             <Icon size={20} /><span>{label}</span>{to === '/' && <span className="nav-dot" />}
           </NavLink>)}
         </nav>
@@ -52,7 +55,7 @@ export function Layout() {
       </aside>
       <div className={`main-shell ${location.pathname === '/' ? 'overview-main-shell' : ''}`}>
         <header className="topbar">
-          <div className="desktop-breadcrumb">Workspace <span>/</span> <strong>{links.find((item) => item.to === location.pathname)?.label || 'Overview'}</strong></div>
+          <div className="desktop-breadcrumb">Workspace <span>/</span> <strong>{currentPageLabel}</strong></div>
           <div className="mobile-brand"><Brand small /></div>
           <div className="top-actions">
             {user.role !== 'cashier' && <span className="private-label"><span className="status-dot" /> Shared family ledger</span>}
@@ -66,7 +69,7 @@ export function Layout() {
         <main id="main" className="main-content" tabIndex={-1}><Outlet /></main>
       </div>
       <nav className="bottom-nav" aria-label="Mobile navigation">
-        {visibleLinks.map(({ to, label, icon: Icon, end }) => <NavLink to={to} end={end} key={to} className={({ isActive }) => (isActive ? 'active' : '')}>
+        {visibleLinks.map(({ to, label, icon: Icon, end }) => <NavLink to={to} end={end} key={to} className={({ isActive }) => (isActive || (to === '/settings' && isSettingsToolPage) ? 'active' : '')}>
           <Icon size={21} /><span>{label === 'Transactions' ? 'History' : label === 'Activity Logs' ? 'Logs' : label === 'Overview' ? 'Home' : label}</span>
         </NavLink>)}
       </nav>

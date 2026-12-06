@@ -64,7 +64,7 @@ export default function Transactions() {
     finally { setExporting(false); }
   };
   return (
-    <div className="page">
+    <div className="page transactions-page">
       <div className="page-heading">
         <div><h1>Transactions</h1><p>All family cash entries.</p></div>
         <div className="heading-actions"><Button variant="secondary" onClick={exportPdf} loading={exporting}><FileDown size={17} /> Export PDF</Button><Link to="/cash-in" className="button primary"><ArrowDownLeft size={18} /> New entry</Link></div>

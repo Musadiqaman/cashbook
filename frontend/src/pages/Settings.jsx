@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
+  Activity,
+  ArrowUpRight,
   UserRound,
   LockKeyhole,
   Sun,
@@ -176,6 +179,20 @@ export default function Settings() {
         </div>
         <span className="settings-user-avatar">{initials(user.name)}</span>
       </div>
+      <nav className="settings-tools-nav" aria-label="Settings tools">
+        <Link to="/activity" className="settings-tool-link">
+          <Activity size={17} />
+          <span>Activity logs</span>
+          <ArrowUpRight size={14} />
+        </Link>
+        {user.role !== 'cashier' && (
+          <Link to="/trash" className="settings-tool-link">
+            <Trash2 size={17} />
+            <span>Trash</span>
+            <ArrowUpRight size={14} />
+          </Link>
+        )}
+      </nav>
       {user.role !== 'cashier' && (
         <section className="panel team-admin-panel">
           <div className="setting-section-heading">
