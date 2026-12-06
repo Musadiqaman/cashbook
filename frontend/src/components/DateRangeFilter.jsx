@@ -30,7 +30,7 @@ const options = [
   ['custom', 'Custom dates'],
 ];
 
-export function DateRangeFilter({ value, onChange, timezone = 'Asia/Karachi', maxDays = null }) {
+export function DateRangeFilter({ value, onChange, timezone = 'Asia/Karachi', maxDays = null, label: fieldLabel = '', className = '' }) {
   const currentDay = today(timezone);
   const [menuOpen, setMenuOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -65,35 +65,38 @@ export function DateRangeFilter({ value, onChange, timezone = 'Asia/Karachi', ma
   };
 
   return (
-    <div className="date-range-control">
-      <div className="dashboard-date-picker">
-        <button
-          type="button"
-          className={`date-filter-trigger ${menuOpen ? 'active' : ''}`}
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-expanded={menuOpen}
-        >
-          <CalendarDays size={17} />
-          <span>{label}</span>
-          <ChevronDown size={16} />
-        </button>
-        {menuOpen && (
-          <div className="date-filter-popover" role="menu">
-            {options.map(([period, optionLabel]) => (
-              <button
-                type="button"
-                role="menuitem"
-                key={period}
-                className={value.period === period ? 'selected' : ''}
-                onClick={() => choose(period)}
-              >
-                {optionLabel}
-              </button>
-            ))}
-          </div>
-        )}
+    <div className={`date-range-control ${fieldLabel ? 'has-label' : ''} ${className}`.trim()}>
+      {fieldLabel && <span className="date-range-control-label">{fieldLabel}</span>}
+      <div className="date-range-control-main">
+        <div className="dashboard-date-picker">
+          <button
+            type="button"
+            className={`date-filter-trigger ${menuOpen ? 'active' : ''}`}
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+          >
+            <CalendarDays size={17} />
+            <span>{label}</span>
+            <ChevronDown size={16} />
+          </button>
+          {menuOpen && (
+            <div className="date-filter-popover" role="menu">
+              {options.map(([period, optionLabel]) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  key={period}
+                  className={value.period === period ? 'selected' : ''}
+                  onClick={() => choose(period)}
+                >
+                  {optionLabel}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <span className="dashboard-range-label">{rangeLabel}</span>
       </div>
-      <span className="dashboard-range-label">{rangeLabel}</span>
       <Dialog
         open={customOpen}
         onClose={() => setCustomOpen(false)}

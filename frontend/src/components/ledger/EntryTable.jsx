@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Eye, Pencil, Trash2, ArrowRight, Receipt } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Eye, Pencil, Trash2, ArrowRight, Receipt, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, queryString } from '../../services/api.js';
-import { dateLabel, formatMoney } from '../../utils/format.js';
+import { dateLabel, formatMoney, today } from '../../utils/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useOnline } from '../../hooks/useOnline.js';
 import { MemberSelect } from '../MemberSelect.jsx';
+import { DateRangeFilter } from '../DateRangeFilter.jsx';
 import { Button, Dialog, EmptyState, ErrorState, FormError, Skeleton } from '../UI.jsx';
 import { useToast } from '../Toast.jsx';
 import { EntryForm } from './EntryForm.jsx';
@@ -146,17 +147,32 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
 }
 export function RecentEntries({ type, title = 'Recent transactions' }) {
   const { user } = useAuth();
+  const currentDay = today(user.timezone);
   const [memberId, setMemberId] = useState('');
   const [sort, setSort] = useState('desc');
+  const [dateRange, setDateRange] = useState(() => ({ period: 'today', from: currentDay, to: currentDay }));
   const query = useQuery({
-    queryKey: ['entries', user.id, 'recent', type, memberId, sort],
-    queryFn: ({ signal }) => api(`/entries?${queryString({ type, memberId, limit: 5, sort })}`, { signal }),
+    queryKey: ['entries', user.id, 'recent', type, memberId, sort, dateRange.from, dateRange.to],
+    queryFn: ({ signal }) => api(`/entries?${queryString({ type, memberId, from: dateRange.from, to: dateRange.to, limit: 5, sort })}`, { signal }),
   });
+  const resetFilters = () => {
+    setMemberId('');
+    setSort('desc');
+    setDateRange({ period: 'today', from: currentDay, to: currentDay });
+  };
   return (
-    <section className="panel recent-panel">
+    <section className="panel recent-panel recent-ledger-panel">
       <div className="panel-heading recent-heading">
         <div><h2>{title}</h2></div>
-        <div className="recent-actions"><MemberSelect value={memberId} onChange={setMemberId} label="Account" /><label className="member-select sort-select"><span>Order</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label><Link to={`/transactions?type=${type || ''}${memberId ? `&memberId=${memberId}` : ''}&sort=${sort}`} className="text-link">View all <ArrowRight size={16} /></Link></div>
+        <Link to={`/transactions?${queryString({ type, memberId, sort, from: dateRange.from, to: dateRange.to, allTime: dateRange.period === 'allTime' ? 'true' : '' })}`} className="text-link">View all <ArrowRight size={16} /></Link>
+      </div>
+      <div className="filters-top recent-filters-top">
+        <div className="filter-actions ledger-filter-actions">
+          <MemberSelect value={memberId} onChange={setMemberId} label="Account" />
+          <label className="member-select sort-select"><span>Order</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+          <DateRangeFilter value={dateRange} onChange={setDateRange} timezone={user.timezone} label="Date" />
+          <Button variant="ghost" className="transaction-reset-button" onClick={resetFilters}><RotateCcw size={16} /> Reset filters</Button>
+        </div>
       </div>
       <EntryTable entries={query.data?.items} loading={query.isPending} error={query.error} retry={query.refetch} compact />
     </section>

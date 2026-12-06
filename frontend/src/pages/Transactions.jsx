@@ -16,15 +16,23 @@ export default function Transactions() {
     notify = useToast(),
     [params] = useSearchParams();
   const initialDay = today(user.timezone);
+  const initialAllTime = params.get('allTime') === 'true';
+  const queryFrom = params.get('from') || '';
+  const queryTo = params.get('to') || '';
+  const initialDateRange = initialAllTime
+    ? { period: 'allTime', from: '', to: '' }
+    : queryFrom || queryTo
+      ? { period: 'custom', from: queryFrom || queryTo, to: queryTo || queryFrom }
+      : { period: 'today', from: initialDay, to: initialDay };
   const [filters, setFilters] = useState({
     ...empty,
-    from: initialDay,
-    to: initialDay,
+    from: initialDateRange.from,
+    to: initialDateRange.to,
     type: ['in', 'out'].includes(params.get('type')) ? params.get('type') : '',
     memberId: params.get('memberId') || '',
     sort: ['asc', 'desc'].includes(params.get('sort')) ? params.get('sort') : 'asc',
   });
-  const [dateRange, setDateRange] = useState({ period: 'today', from: initialDay, to: initialDay });
+  const [dateRange, setDateRange] = useState(initialDateRange);
   const [stack, setStack] = useState(['']);
   const [size, setSize] = useState(20);
   const [exporting, setExporting] = useState(false);
@@ -74,10 +82,10 @@ export default function Transactions() {
           <div className="segmented" aria-label="Entry type">
             {[['', 'All entries'], ['in', 'Cash in'], ['out', 'Cash out']].map(([value, label]) => <button key={value} onClick={() => change('type', value)} className={filters.type === value ? 'active' : ''} aria-pressed={filters.type === value}>{label}</button>)}
           </div>
-          <div className="filter-actions transaction-filter-actions">
+          <div className="filter-actions transaction-filter-actions ledger-filter-actions">
             <MemberSelect value={filters.memberId} onChange={(value) => change('memberId', value)} label="Account" includeArchived />
             <label className="member-select sort-select"><span>Order</span><select value={filters.sort} onChange={(event) => change('sort', event.target.value)}><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label>
-            <DateRangeFilter value={dateRange} onChange={changeDateRange} timezone={user.timezone} />
+            <DateRangeFilter value={dateRange} onChange={changeDateRange} timezone={user.timezone} label="Date" />
             <Button variant="ghost" className="transaction-reset-button" onClick={reset}><RotateCcw size={16} /> Reset filters</Button>
           </div>
         </div>

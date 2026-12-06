@@ -4877,3 +4877,347 @@ textarea:focus {
     gap: 7px 8px;
   }
 }
+
+
+/* Shared Account / Order / Date filters for Transactions and Cash In/Out recent ledgers. */
+.date-range-control-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ledger-filter-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 720px;
+  width: 100%;
+  min-width: 0;
+}
+.ledger-filter-actions > .member-select,
+.ledger-filter-actions > .date-range-control {
+  display: grid;
+  grid-template-columns: 65px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ledger-filter-actions > .member-select select,
+.ledger-filter-actions > .sort-select select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ledger-filter-actions > .sort-select {
+  display: grid;
+  grid-template-columns: 65px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ledger-filter-actions .date-range-control-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ledger-filter-actions .date-range-control-label,
+.ledger-filter-actions .member-select > span,
+.ledger-filter-actions .sort-select > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ledger-filter-actions .dashboard-date-picker {
+  min-width: 0;
+  width: 100%;
+}
+.ledger-filter-actions .date-filter-trigger {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 9px;
+}
+.ledger-filter-actions .dashboard-range-label {
+  white-space: nowrap;
+}
+.transaction-reset-button {
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 1px solid #f2cfc4;
+  border-radius: 10px;
+  background: #fff0e9;
+  color: #c83c23;
+  font-weight: 650;
+}
+.transaction-reset-button:hover:not(:disabled) {
+  border-color: #e8a18f;
+  background: #ffe4da;
+  color: #a92f1b;
+}
+.recent-ledger-panel {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+.recent-ledger-panel .recent-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.recent-ledger-panel .recent-filters-top {
+  display: block;
+  min-width: 0;
+  padding: 0 19px 16px;
+}
+.recent-ledger-panel .ledger-filter-actions {
+  flex: 1 1 auto;
+}
+.entry-table .amount-in { color: #18845b !important; }
+.entry-table .amount-out { color: #e74425 !important; }
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .ledger-filter-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+  .ledger-filter-actions .transaction-reset-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .transactions-page .ledger-filter-actions,
+  .recent-ledger-panel .ledger-filter-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .transactions-page .ledger-filter-actions > .member-select,
+  .transactions-page .ledger-filter-actions > .sort-select,
+  .transactions-page .ledger-filter-actions > .date-range-control,
+  .recent-ledger-panel .ledger-filter-actions > .member-select,
+  .recent-ledger-panel .ledger-filter-actions > .sort-select,
+  .recent-ledger-panel .ledger-filter-actions > .date-range-control {
+    display: grid;
+    grid-template-columns: 65px minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 8px;
+    align-items: center;
+  }
+  .transactions-page .ledger-filter-actions > .member-select select,
+  .transactions-page .ledger-filter-actions > .sort-select select,
+  .recent-ledger-panel .ledger-filter-actions > .member-select select,
+  .recent-ledger-panel .ledger-filter-actions > .sort-select select {
+    width: 100%;
+    min-width: 0;
+  }
+  .transactions-page .ledger-filter-actions .date-range-control-main,
+  .recent-ledger-panel .ledger-filter-actions .date-range-control-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    min-width: 0;
+    align-items: center;
+  }
+  .transactions-page .ledger-filter-actions .dashboard-date-picker,
+  .recent-ledger-panel .ledger-filter-actions .dashboard-date-picker {
+    width: 100%;
+    min-width: 0;
+  }
+  .transactions-page .ledger-filter-actions .date-filter-trigger,
+  .recent-ledger-panel .ledger-filter-actions .date-filter-trigger {
+    width: 100%;
+    min-width: 0;
+  }
+  .transactions-page .ledger-filter-actions .dashboard-range-label,
+  .recent-ledger-panel .ledger-filter-actions .dashboard-range-label {
+    font-size: 10px;
+  }
+  .transactions-page .ledger-filter-actions .transaction-reset-button,
+  .recent-ledger-panel .ledger-filter-actions .transaction-reset-button {
+    width: 100%;
+    min-height: 40px;
+    justify-content: center;
+  }
+  .recent-ledger-panel .recent-heading {
+    align-items: center;
+    flex-direction: row;
+  }
+  .recent-ledger-panel .recent-filters-top {
+    padding: 0 13px 13px;
+  }
+  .recent-ledger-panel .table-scroll {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+  }
+  .recent-ledger-panel .entry-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .recent-ledger-panel .entry-table thead { display: none; }
+  .recent-ledger-panel .entry-table tbody {
+    display: grid;
+    gap: 9px;
+    padding: 10px;
+  }
+  .recent-ledger-panel .entry-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    grid-template-areas: "description amount" "account actions";
+    align-items: start;
+    gap: 8px 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px #18271908;
+  }
+  .recent-ledger-panel .entry-table tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+  .recent-ledger-panel .entry-table tbody td:nth-child(1) { grid-area: description; }
+  .recent-ledger-panel .entry-table tbody td:nth-child(2) {
+    grid-area: account;
+    font-size: 11px;
+  }
+  .recent-ledger-panel .entry-table tbody td:nth-child(2)::before {
+    content: "Account";
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: .65px;
+    text-transform: uppercase;
+  }
+  .recent-ledger-panel .entry-table tbody td:nth-child(3) { display: none !important; }
+  .recent-ledger-panel .entry-description {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 8px;
+  }
+  .recent-ledger-panel .entry-description .direction-icon {
+    display: inline-flex;
+    width: 29px;
+    height: 29px;
+    flex: 0 0 29px;
+  }
+  .recent-ledger-panel .entry-description strong {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .recent-ledger-panel .entry-description small {
+    font-size: 9px;
+    line-height: 1.4;
+  }
+  .recent-ledger-panel .mobile-date { display: inline; }
+  .recent-ledger-panel .entry-table tbody td:nth-child(4) {
+    grid-area: amount;
+    justify-self: end;
+    align-self: start;
+    max-width: 100%;
+    text-align: right;
+  }
+  .recent-ledger-panel .entry-table tbody td:nth-child(5) {
+    grid-area: actions;
+    justify-self: end;
+    align-self: end;
+  }
+  .recent-ledger-panel .entry-table .amount-col {
+    max-width: 100%;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .recent-ledger-panel .entry-table .row-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .recent-ledger-panel .entry-table .row-actions .icon-button {
+    width: 32px;
+    height: 34px;
+  }
+
+  /* Keep long Overview totals inside the compact two-column cards. */
+  .clean-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .clean-stats-grid .balance-card {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .clean-stats-grid .cash-in-card,
+  .clean-stats-grid .cash-out-card {
+    min-width: 0;
+    min-height: 112px;
+    max-height: none;
+    padding: 12px 9px 10px;
+    overflow: hidden;
+  }
+  .clean-stats-grid .cash-in-card h2,
+  .clean-stats-grid .cash-out-card h2 {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: clamp(9px, 2.55vw, 11px);
+    line-height: 1.3;
+    letter-spacing: -0.2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+  .clean-stats-grid .cash-in-card .stat-top,
+  .clean-stats-grid .cash-out-card .stat-top {
+    margin-bottom: 8px;
+    font-size: 10px;
+  }
+  .clean-stats-grid .cash-in-card .stat-detail,
+  .clean-stats-grid .cash-out-card .stat-detail {
+    font-size: 8px;
+    line-height: 1.3;
+  }
+}
