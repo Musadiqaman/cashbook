@@ -4404,3 +4404,90 @@ textarea:focus {
   .recent-actions .sort-select { flex: 1 1 100%; min-width: 0; }
   .recent-actions .sort-select select { width: 100%; }
 }
+
+/* Mobile Overview stats: prominent balance, compact cash-in and cash-out cards. */
+@media (max-width: 640px) {
+  .clean-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 9px;
+  }
+
+  /* Balance gets the full first row so it remains the main figure. */
+  .clean-stats-grid .balance-card {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 132px;
+    padding: 16px 17px 13px;
+  }
+
+  /* Cash-in and cash-out share the second row as smaller cards. */
+  .clean-stats-grid .cash-in-card,
+  .clean-stats-grid .cash-out-card {
+    grid-row: 2;
+    min-width: 0;
+    min-height: 108px;
+    max-height: none;
+    padding: 13px 11px 11px;
+    align-self: stretch;
+  }
+
+  .clean-stats-grid .cash-in-card { grid-column: 1; }
+  .clean-stats-grid .cash-out-card { grid-column: 2; }
+
+  .clean-stats-grid .stat-top {
+    gap: 5px;
+    margin-bottom: 9px;
+    font-size: 10px;
+  }
+
+  .clean-stats-grid .stat-icon {
+    flex: 0 0 23px;
+    width: 23px;
+    height: 23px;
+    margin: 0;
+  }
+
+  .clean-stats-grid .stat-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .clean-stats-grid .balance-card h2 {
+    min-width: 0;
+    margin-bottom: 8px;
+    font-size: clamp(23px, 6vw, 29px);
+    line-height: 1.2;
+    letter-spacing: -0.55px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clean-stats-grid .cash-in-card h2,
+  .clean-stats-grid .cash-out-card h2 {
+    min-width: 0;
+    margin-bottom: 7px;
+    font-size: clamp(9px, 3vw, 12px);
+    line-height: 1.25;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clean-stats-grid .balance-bottom {
+    font-size: 8px;
+    white-space: nowrap;
+  }
+
+  .clean-stats-grid .stat-detail { font-size: 8px; }
+}
+
+@media (max-width: 360px) {
+  .clean-stats-grid .balance-card h2 { font-size: 22px; }
+  .clean-stats-grid .cash-in-card h2,
+  .clean-stats-grid .cash-out-card h2 { font-size: 9px; }
+}
