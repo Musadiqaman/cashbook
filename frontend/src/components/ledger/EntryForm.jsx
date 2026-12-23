@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ArrowDownLeft, ArrowUpRight, Users, ImagePlus, X, Camera } from 'lucide-react';
+import { Check, ArrowDownLeft, ArrowUpRight, Users, ImagePlus, X, Camera, Receipt } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
 import { amountString, today } from '../../utils/format.js';
+import { openReceiptWindow, closeReceiptWindow, printEntryReceipt } from '../../utils/receipt.js';
 import { Button, Field, FormError } from '../UI.jsx';
 import { useToast } from '../Toast.jsx';
 import { useOnline } from '../../hooks/useOnline.js';
@@ -52,6 +53,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
   }));
   const [files, setFiles] = useState([]);
   const [previewImage, setPreviewImage] = useState(null);
+  const [receiptToRetry, setReceiptToRetry] = useState(null);
   const existingImagesQuery = useQuery({
     queryKey: ['entry-images', entry?.id],
     queryFn: ({ signal }) => api(`/entries/${entry.id}/images`, { signal }),
@@ -74,8 +76,15 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
     playback?.catch(() => setCameraError('Could not start the camera preview. Check browser camera permissions.'));
     return () => { if (videoRef.current) videoRef.current.srcObject = null; };
   }, [cameraOpen]);
+  const printSavedReceipt = (savedEntry, receiptWindow) => {
+    setReceiptToRetry(null);
+    printEntryReceipt(savedEntry, user.currency, (message, toastType) => {
+      setReceiptToRetry(savedEntry);
+      notify(`Cash ${savedEntry.type} recorded. ${message}`, toastType);
+    }, receiptWindow);
+  };
   const mutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async ({ data }) => {
       const images = files.length ? await Promise.all(files.map((item) => compressImage(item.file))) : (entry ? undefined : []);
       const payload = { ...data, ...(images !== undefined ? { images } : {}) };
       return api(entry ? `/entries/${entry.id}` : '/entries', {
@@ -84,7 +93,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
         headers: entry ? {} : { 'Idempotency-Key': key.current },
       });
     },
-    onSuccess: () => {
+    onSuccess: (result, { receiptWindow }) => {
       client.invalidateQueries({ queryKey: ['entries'] });
       client.invalidateQueries({ queryKey: ['dashboard'] });
       client.invalidateQueries({ queryKey: ['activity'] });
@@ -96,8 +105,19 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
         setFiles([]);
         key.current = crypto.randomUUID();
         onAmountChange?.(0);
+        // Print the server-confirmed entry (including the saved account and date).
+        if (result?.entry) {
+          printSavedReceipt(result.entry, receiptWindow);
+        } else {
+          closeReceiptWindow(receiptWindow);
+          notify('Entry recorded, but receipt details were unavailable.', 'error');
+        }
       }
       onSuccess?.();
+    },
+    onError: (_error, { receiptWindow }) => {
+      // Do not print or leave the pending popup open if the entry was not saved.
+      closeReceiptWindow(receiptWindow);
     },
   });
   const change = (event) => {
@@ -196,6 +216,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
   };
   const submit = (event) => {
     event.preventDefault();
+    if (mutation.isPending || !online) return;
     if (!/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(form.amount) || Number(form.amount) <= 0) {
       setLocalError(new ApiError('Enter a positive amount with at most two decimal places.', 400, 'VALIDATION_ERROR', { amount: 'Enter a positive amount with at most two decimal places.' }));
       return;
@@ -205,7 +226,9 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
       return;
     }
     setLocalError(null);
-    mutation.mutate(form);
+    // Open synchronously so Chrome does not block the popup after image processing/API calls.
+    const receiptWindow = entry ? null : openReceiptWindow(true);
+    mutation.mutate({ data: form, receiptWindow });
   };
   const error = localError || mutation.error;
   return (
@@ -252,6 +275,7 @@ export function EntryForm({ type = 'in', entry, onSuccess, onAmountChange }) {
           </Button>
         </div>
       </fieldset>
+      {receiptToRetry && <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={() => printSavedReceipt(receiptToRetry)}><Receipt size={17} /> Print saved receipt</Button>}
       <ImageViewer src={previewImage} alt="Cash entry attachment" onClose={() => setPreviewImage(null)} />
       {cameraOpen && <div className="camera-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCamera(); }}>
         <section className="camera-dialog" role="dialog" aria-modal="true" aria-labelledby="camera-dialog-title">
