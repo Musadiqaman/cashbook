@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, Eye, Pencil, Trash2, ArrowRight, Receipt, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, queryString } from '../../services/api.js';
-import { dateLabel, formatMoney, today } from '../../utils/format.js';
+import { entryDateTimeLabel, formatMoney, today } from '../../utils/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useOnline } from '../../hooks/useOnline.js';
 import { MemberSelect } from '../MemberSelect.jsx';
@@ -49,18 +49,18 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
     <>
       <div className={`table-scroll ${compact ? 'compact' : ''}`}>
         <table className="entry-table">
-          <thead><tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" className="date-col">Date</th><th scope="col" className="amount-col">Amount</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" className="date-col">Date &amp; time</th><th scope="col" className="amount-col">Amount</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
                 <td>
                   <div className="entry-description">
                     <span className={`direction-icon ${entry.type}`}>{entry.type === 'in' ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span>
-                    <div><strong>{entry.title}</strong><small>{entry.type === 'in' ? 'Cash in' : 'Cash out'}{entry.imageCount ? ` · ${entry.imageCount} image${entry.imageCount > 1 ? 's' : ''}` : ''}<span className="mobile-date"> · {dateLabel(entry.occurredOn, true)}</span></small></div>
+                    <div><strong>{entry.title}</strong><small>{entry.type === 'in' ? 'Cash in' : 'Cash out'}{entry.imageCount ? ` · ${entry.imageCount} image${entry.imageCount > 1 ? 's' : ''}` : ''}<span className="mobile-date"> · {entryDateTimeLabel(entry, true)}</span></small></div>
                   </div>
                 </td>
                 <td><span className="member-name">{entry.userName || 'Member'}</span></td>
-                <td className="date-col">{dateLabel(entry.occurredOn, true)}</td>
+                <td className="date-col">{entryDateTimeLabel(entry, true)}</td>
                 <td className={`amount-col amount-${entry.type}`}>{entry.type === 'in' ? '+' : '−'}{formatMoney(entry.amountMinor, user.currency)}</td>
                 <td>
                   <div className="row-actions">
@@ -86,7 +86,7 @@ export function EntryTable({ entries = [], loading = false, error, retry, compac
           <div className="detail-grid">
             <div><small>Description</small><strong>{viewing.title}</strong></div>
             <div><small>Account</small><strong>{viewing.memberName || viewing.userName || 'Account'}</strong></div>
-            <div><small>Entry date</small><strong>{dateLabel(viewing.occurredOn)}</strong></div>
+            <div><small>Entry date &amp; time</small><strong>{entryDateTimeLabel(viewing)}</strong></div>
             <div><small>Type</small><strong>{viewing.type === 'in' ? 'Cash in' : 'Cash out'}</strong></div>
           </div>
         </div>}

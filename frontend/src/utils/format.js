@@ -16,6 +16,54 @@ export const dateLabel = (value, short = false) =>
     ...(short ? {} : { year: 'numeric' }),
     timeZone: 'UTC',
   }).format(new Date(`${value}T00:00:00Z`));
+const pakistanTimezone = 'Asia/Karachi';
+
+function validTimestamp(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function pakistanDateTimeLabel(value) {
+  const date = validTimestamp(value);
+  if (!date) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: pakistanTimezone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(date).replace(/\b(am|pm)\b/gi, (part) => part.toUpperCase());
+}
+
+export function entryDateTimeLabel(entry, short = false) {
+  const label = dateLabel(entry.occurredOn, short);
+  const timestamp = validTimestamp(entry.createdAt);
+  if (!timestamp) return label;
+
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone: pakistanTimezone,
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(timestamp);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: pakistanTimezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(timestamp);
+  const part = (type) => parts.find((item) => item.type === type).value;
+  const recordedOn = `${part('year')}-${part('month')}-${part('day')}`;
+  // Keep the selected ledger date; an entry can be recorded on a different day.
+  const recordedLabel = recordedOn === entry.occurredOn
+    ? time
+    : `Recorded ${dateLabel(recordedOn, short && recordedOn.slice(0, 4) === entry.occurredOn.slice(0, 4))}, ${time}`;
+  return `${label} · ${recordedLabel}`;
+}
 export const today = (timezone = 'Asia/Karachi') =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,

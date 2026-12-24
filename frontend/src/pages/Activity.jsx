@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowDownLeft, ArrowUpRight, UserPlus, Pencil, Trash2, RotateCcw, KeyRound, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, queryString } from '../services/api.js';
-import { formatMoney } from '../utils/format.js';
+import { formatMoney, pakistanDateTimeLabel } from '../utils/format.js';
 import { MemberSelect } from '../components/MemberSelect.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../components/UI.jsx';
 function actionLabel(item) {
@@ -60,7 +60,7 @@ export default function ActivityPage() {
                   <p><strong>{item.actorName}</strong> {actionLabel(item)}{item.targetUserName && item.targetUserName !== item.actorName ? <> for <strong>{item.targetUserName}</strong></> : null}.</p>
                   {item.details?.title && <div className="activity-entry-detail"><span>{item.details.title}</span><b className={item.details.type === 'in' ? 'amount-in' : 'amount-out'}>{item.details.type === 'in' ? '+' : '−'}{formatMoney(item.details.amountMinor || 0, user.currency)}</b></div>}
                   {item.details?.email && <small>{item.details.email}</small>}
-                  <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('en-GB', { timeZone: user.timezone })}</time>
+                  <time dateTime={item.createdAt}>{pakistanDateTimeLabel(item.createdAt)}</time>
                 </div>
               </li>
             ))}
